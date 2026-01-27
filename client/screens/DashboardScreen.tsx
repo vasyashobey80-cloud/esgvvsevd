@@ -1,22 +1,20 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { StyleSheet, View, ScrollView, RefreshControl, Image, Alert } from "react-native";
+import React, { useState, useCallback } from "react";
+import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useNavigation, useFocusEffect, CommonActions } from "@react-navigation/native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
-import { SectionHeader } from "@/components/SectionHeader";
-import { QuickActionButton } from "@/components/QuickActionButton";
+import { ThemedView } from "@/components/ThemedView";
 import { ProblemCard } from "@/components/ProblemCard";
-import { EmptyState } from "@/components/EmptyState";
 import { WebWarningBanner } from "@/components/WebWarningBanner";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, Colors } from "@/constants/theme";
+import { Spacing, Colors, BorderRadius, Typography } from "@/constants/theme";
 import { t } from "@/lib/i18n";
-import { useLanguage } from "@/contexts/LanguageContext";
+import { useProject } from "@/contexts/ProjectContext";
 import { dashboardService, plansService, type ProblemItem } from "@/lib/db-service";
 
 interface WorkSummary {
@@ -25,16 +23,14 @@ interface WorkSummary {
   problems: number;
   completed: number;
 }
-import type { Problem } from "@/lib/data";
-import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
-  const { language } = useLanguage();
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation();
+  const { activeProjectId } = useProject();
 
   const [problems, setProblems] = useState<ProblemItem[]>([]);
   const [workSummary, setWorkSummary] = useState<WorkSummary>({
@@ -44,26 +40,27 @@ export default function DashboardScreen() {
     completed: 0,
   });
   const [refreshing, setRefreshing] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
 
   const loadData = useCallback(async () => {
+    if (!activeProjectId) return;
+    
     try {
       const [problemsData, summaryData] = await Promise.all([
-        dashboardService.getMarkersWithProblems(),
-        dashboardService.getWorkSummary(),
+        dashboardService.getMarkersWithProblems(activeProjectId),
+        dashboardService.getWorkSummary(activeProjectId),
       ]);
       setProblems(problemsData);
       setWorkSummary(summaryData);
     } catch (error) {
       console.error("Failed to load dashboard data:", error);
-    } finally {
-      setIsLoading(false);
     }
-  }, []);
+  }, [activeProjectId]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -73,190 +70,191 @@ export default function DashboardScreen() {
 
   const handleProblemPress = useCallback(
     (problem: ProblemItem) => {
-      navigation.navigate("Main", {
-        screen: "PlansTab",
-        params: {
-          screen: "PlanViewer",
+      navigation.dispatch(
+        CommonActions.navigate({
+          name: "PlansTab",
           params: {
-            planId: problem.planId,
-            highlightMarkerId: problem.markerId,
+            screen: "PlanViewer",
+            params: { planId: problem.planId, highlightMarkerId: problem.markerId },
           },
-        },
-      } as any);
+        })
+      );
     },
     [navigation]
   );
 
-  const handleAddMarker = useCallback(() => {
-    navigation.navigate("Main", {
-      screen: "PlansTab",
-      params: {
-        screen: "Plans",
-      },
-    } as any);
-  }, [navigation]);
-
-  const handleAddIssue = useCallback(() => {
-    navigation.navigate("Main", {
-      screen: "PlansTab",
-      params: {
-        screen: "Plans",
-      },
-    } as any);
-  }, [navigation]);
-
-  const handleSearch = useCallback(() => {
-    navigation.navigate("Main", {
-      screen: "PlansTab",
-      params: {
-        screen: "Plans",
-      },
-    } as any);
+  const navigateToPlans = useCallback(() => {
+    navigation.dispatch(
+      CommonActions.navigate({
+        name: "PlansTab",
+        params: { screen: "Plans" },
+      })
+    );
   }, [navigation]);
 
   const handleLastPlan = useCallback(async () => {
+    if (!activeProjectId) return;
+    
     try {
-      const plans = await plansService.getAll();
+      const plans = await plansService.getAll(activeProjectId);
       if (plans.length > 0) {
-        const lastPlan = plans.sort((a, b) => 
+        const lastPlan = plans.sort((a, b) =>
           new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
         )[0];
-        navigation.navigate("Main", {
-          screen: "PlansTab",
-          params: {
-            screen: "PlanViewer",
+        navigation.dispatch(
+          CommonActions.navigate({
+            name: "PlansTab",
             params: {
-              planId: lastPlan.id,
+              screen: "PlanViewer",
+              params: { planId: lastPlan.id },
             },
-          },
-        } as any);
+          })
+        );
       } else {
-        navigation.navigate("Main", {
-          screen: "PlansTab",
-          params: {
-            screen: "Plans",
-          },
-        } as any);
+        navigateToPlans();
       }
     } catch (error) {
       console.error("Failed to get last plan:", error);
     }
-  }, [navigation]);
+  }, [activeProjectId, navigation, navigateToPlans]);
+
+  const totalWork = workSummary.inProgress + workSummary.completed + workSummary.needsTesting;
+  const progressPercent = totalWork > 0 ? Math.round((workSummary.completed / totalWork) * 100) : 0;
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
-      contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.xl,
-        paddingBottom: tabBarHeight + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
-      }}
-      scrollIndicatorInsets={{ bottom: insets.bottom }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }
-    >
-      <WebWarningBanner />
-      <Animated.View entering={FadeInDown.delay(50).duration(400)}>
-        <SectionHeader title={t("dashboard.today")} />
-        <View style={[styles.todayCard, { backgroundColor: theme.backgroundDefault }]}>
-          <View style={styles.todayRow}>
-            <View style={[styles.todayStat, { borderRightWidth: 1, borderRightColor: theme.border }]}>
-              <ThemedText style={[styles.todayNumber, { color: Colors.light.accent }]}>
-                {workSummary.inProgress}
+    <ThemedView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: headerHeight + Spacing.xl,
+          paddingBottom: tabBarHeight + Spacing["3xl"],
+          paddingHorizontal: Spacing["2xl"],
+        }}
+        scrollIndicatorInsets={{ bottom: insets.bottom }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        <WebWarningBanner />
+
+        <Animated.View entering={FadeInDown.duration(300)}>
+          <View style={[styles.heroCard, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={styles.heroHeader}>
+              <ThemedText style={[styles.heroTitle, { color: theme.text }]}>
+                {t("dashboard.problems")}
               </ThemedText>
-              <ThemedText style={styles.todayLabel}>{t("dashboard.inProgress")}</ThemedText>
+              <View style={[
+                styles.badge,
+                { backgroundColor: workSummary.problems > 0 ? Colors.light.error : Colors.light.success }
+              ]}>
+                <ThemedText style={styles.badgeText}>
+                  {workSummary.problems}
+                </ThemedText>
+              </View>
             </View>
-            <View style={[styles.todayStat, { borderRightWidth: 1, borderRightColor: theme.border }]}>
-              <ThemedText style={[styles.todayNumber, { color: Colors.light.link }]}>
-                {workSummary.needsTesting}
-              </ThemedText>
-              <ThemedText style={styles.todayLabel}>{t("dashboard.needsTesting")}</ThemedText>
+            
+            {problems.length === 0 ? (
+              <View style={styles.emptyProblems}>
+                <Feather name="check-circle" size={40} color={Colors.light.success} />
+                <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+                  {t("dashboard.allGood")}
+                </ThemedText>
+              </View>
+            ) : (
+              <View style={styles.problemsList}>
+                {problems.slice(0, 5).map((problem, index) => (
+                  <ProblemCard
+                    key={`${problem.markerId}-${problem.reason}`}
+                    problem={problem}
+                    onPress={() => handleProblemPress(problem)}
+                    index={index}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(100).duration(300)}>
+          <View style={[styles.summaryCard, { backgroundColor: theme.backgroundDefault }]}>
+            <ThemedText style={[styles.sectionTitle, { color: theme.text }]}>
+              {t("dashboard.today")}
+            </ThemedText>
+            
+            <View style={styles.statsGrid}>
+              <View style={styles.statItem}>
+                <ThemedText style={[styles.statValue, { color: Colors.light.warning }]}>
+                  {workSummary.inProgress}
+                </ThemedText>
+                <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+                  {t("dashboard.inProgress")}
+                </ThemedText>
+              </View>
+              
+              <View style={styles.statItem}>
+                <ThemedText style={[styles.statValue, { color: Colors.light.accent }]}>
+                  {workSummary.needsTesting}
+                </ThemedText>
+                <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+                  {t("dashboard.needsTesting")}
+                </ThemedText>
+              </View>
+              
+              <View style={styles.statItem}>
+                <ThemedText style={[styles.statValue, { color: Colors.light.success }]}>
+                  {workSummary.completed}
+                </ThemedText>
+                <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+                  {t("dashboard.completed")}
+                </ThemedText>
+              </View>
             </View>
-            <View style={styles.todayStat}>
-              <ThemedText style={[styles.todayNumber, { color: workSummary.problems > 0 ? Colors.light.error : Colors.light.success }]}>
-                {workSummary.problems}
-              </ThemedText>
-              <ThemedText style={styles.todayLabel}>{t("dashboard.problemsCount")}</ThemedText>
+
+            <View style={styles.progressSection}>
+              <View style={styles.progressHeader}>
+                <ThemedText style={[styles.progressLabel, { color: theme.textSecondary }]}>
+                  {t("project.complete")}
+                </ThemedText>
+                <ThemedText style={[styles.progressValue, { color: Colors.light.success }]}>
+                  {progressPercent}%
+                </ThemedText>
+              </View>
+              <View style={[styles.progressTrack, { backgroundColor: theme.backgroundSecondary }]}>
+                <View
+                  style={[
+                    styles.progressBar,
+                    { width: `${progressPercent}%`, backgroundColor: Colors.light.success },
+                  ]}
+                />
+              </View>
             </View>
           </View>
-        </View>
-      </Animated.View>
+        </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(150).duration(400)}>
-        <SectionHeader title={t("dashboard.quickActions")} />
-        <View style={styles.quickActionsGrid}>
-          <QuickActionButton
-            icon="plus-circle"
-            label={t("action.addMarker")}
-            color={Colors.light.accent}
-            onPress={handleAddMarker}
-          />
-          <QuickActionButton
-            icon="alert-triangle"
-            label={t("action.addIssue")}
-            color={Colors.light.error}
-            onPress={handleAddIssue}
-          />
-          <QuickActionButton
-            icon="search"
-            label={t("action.search")}
-            color={Colors.light.link}
-            onPress={handleSearch}
-          />
-          <QuickActionButton
-            icon="file-text"
-            label={t("action.lastPlan")}
-            color="#2E86DE"
-            onPress={handleLastPlan}
-          />
-        </View>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(250).duration(400)}>
-        <SectionHeader
-          title={t("dashboard.problems")}
-          count={problems.length}
-        />
-        {problems.length > 0 ? (
-          problems.map((problem, index) => (
-            <ProblemCard
-              key={`${problem.markerId}-${problem.reason}-${index}`}
-              problem={problem}
-              onPress={() => handleProblemPress(problem)}
-            />
-          ))
-        ) : (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: theme.backgroundDefault },
-            ]}
-          >
-            <EmptyState
-              image={require("../../assets/images/empty-problems.png")}
-              title={t("dashboard.noProblems")}
-              description={t("dashboard.allGood")}
-            />
+        <Animated.View entering={FadeInDown.delay(200).duration(300)}>
+          <View style={styles.quickActions}>
+            <Pressable
+              style={[styles.actionButton, { backgroundColor: Colors.light.accent }]}
+              onPress={handleLastPlan}
+            >
+              <Feather name="file-text" size={20} color="#FFFFFF" />
+              <ThemedText style={styles.actionButtonText}>
+                {t("action.lastPlan")}
+              </ThemedText>
+            </Pressable>
+            
+            <Pressable
+              style={[styles.actionButtonSecondary, { borderColor: theme.border }]}
+              onPress={navigateToPlans}
+            >
+              <Feather name="folder" size={20} color={theme.textSecondary} />
+              <ThemedText style={[styles.actionButtonSecondaryText, { color: theme.textSecondary }]}>
+                {t("nav.plans")}
+              </ThemedText>
+            </Pressable>
           </View>
-        )}
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(300).duration(400)}>
-        <SectionHeader title={t("dashboard.today")} />
-        <View
-          style={[
-            styles.emptyCard,
-            { backgroundColor: theme.backgroundDefault },
-          ]}
-        >
-          <EmptyState
-            image={require("../../assets/images/empty-today.png")}
-            title={t("dashboard.noTasks")}
-          />
-        </View>
-      </Animated.View>
-    </ScrollView>
+        </Animated.View>
+      </ScrollView>
+    </ThemedView>
   );
 }
 
@@ -264,36 +262,117 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  todayCard: {
-    borderRadius: 16,
-    padding: Spacing.lg,
+  heroCard: {
+    padding: Spacing.xl,
+    borderRadius: BorderRadius.lg,
     marginBottom: Spacing.lg,
   },
-  todayRow: {
+  heroHeader: {
     flexDirection: "row",
-    justifyContent: "space-around",
-  },
-  todayStat: {
-    flex: 1,
+    justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.lg,
   },
-  todayNumber: {
-    fontSize: 28,
-    fontWeight: "700",
+  heroTitle: {
+    ...Typography.h4,
   },
-  todayLabel: {
-    fontSize: 12,
-    marginTop: 4,
-    opacity: 0.7,
+  badge: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
   },
-  quickActionsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+  badgeText: {
+    ...Typography.headline,
+    color: "#FFFFFF",
+  },
+  emptyProblems: {
+    alignItems: "center",
+    paddingVertical: Spacing["2xl"],
+    gap: Spacing.md,
+  },
+  emptyText: {
+    ...Typography.body,
+  },
+  problemsList: {
     gap: Spacing.sm,
   },
-  emptyCard: {
-    borderRadius: 16,
+  summaryCard: {
+    padding: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.lg,
+  },
+  sectionTitle: {
+    ...Typography.h4,
+    marginBottom: Spacing.lg,
+  },
+  statsGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: Spacing.xl,
+  },
+  statItem: {
+    alignItems: "center",
+    flex: 1,
+  },
+  statValue: {
+    ...Typography.h2,
+    marginBottom: Spacing.xs,
+  },
+  statLabel: {
+    ...Typography.caption,
+    textAlign: "center",
+  },
+  progressSection: {
+    gap: Spacing.sm,
+  },
+  progressHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  progressLabel: {
+    ...Typography.body,
+  },
+  progressValue: {
+    ...Typography.headline,
+  },
+  progressTrack: {
+    height: 8,
+    borderRadius: 4,
     overflow: "hidden",
+  },
+  progressBar: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  quickActions: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.lg,
+    borderRadius: BorderRadius.md,
+  },
+  actionButtonText: {
+    ...Typography.headline,
+    color: "#FFFFFF",
+  },
+  actionButtonSecondary: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  actionButtonSecondaryText: {
+    ...Typography.headline,
   },
 });

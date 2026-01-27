@@ -630,7 +630,7 @@ export interface ProblemItem {
 }
 
 export const dashboardService = {
-  async getTodayStats(): Promise<{
+  async getTodayStats(projectId?: string): Promise<{
     markersCreated: number;
     markersUpdated: number;
     markersCompleted: number;
@@ -638,19 +638,24 @@ export const dashboardService = {
     const db = await getDatabase();
     const today = new Date().toISOString().split("T")[0];
     
+    const projectFilter = projectId
+      ? "AND m.plan_id IN (SELECT id FROM plans WHERE project_id = ?)"
+      : "";
+    const params = projectId ? [today, projectId] : [today];
+    
     const created = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM markers WHERE DATE(created_at) = ?",
-      [today]
+      `SELECT COUNT(*) as count FROM markers m WHERE DATE(m.created_at) = ? ${projectFilter}`,
+      params
     );
     
     const updated = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM markers WHERE DATE(updated_at) = ? AND created_at != updated_at",
-      [today]
+      `SELECT COUNT(*) as count FROM markers m WHERE DATE(m.updated_at) = ? AND m.created_at != m.updated_at ${projectFilter}`,
+      params
     );
     
     const completed = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM markers WHERE DATE(updated_at) = ? AND status_code = 'completed'",
-      [today]
+      `SELECT COUNT(*) as count FROM markers m WHERE DATE(m.updated_at) = ? AND m.status_code = 'completed' ${projectFilter}`,
+      params
     );
     
     return {
@@ -660,28 +665,36 @@ export const dashboardService = {
     };
   },
 
-  async getWorkSummary(): Promise<{
+  async getWorkSummary(projectId?: string): Promise<{
     inProgress: number;
     needsTesting: number;
     problems: number;
     completed: number;
   }> {
     const db = await getDatabase();
+    const projectFilter = projectId
+      ? "AND m.plan_id IN (SELECT id FROM plans WHERE project_id = ?)"
+      : "";
+    const params = projectId ? [projectId] : [];
     
     const inProgress = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM markers WHERE status_code NOT IN ('planned', 'completed', 'tested', 'issue')"
+      `SELECT COUNT(*) as count FROM markers m WHERE m.status_code NOT IN ('planned', 'completed', 'tested', 'issue') ${projectFilter}`,
+      params
     );
     
     const needsTesting = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM markers WHERE status_code IN ('installed', 'connected', 'configured', 'mounted', 'powered')"
+      `SELECT COUNT(*) as count FROM markers m WHERE m.status_code IN ('installed', 'connected', 'configured', 'mounted', 'powered') ${projectFilter}`,
+      params
     );
     
     const problems = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM markers WHERE status_code = 'issue' OR deviation_flag = 1"
+      `SELECT COUNT(*) as count FROM markers m WHERE (m.status_code = 'issue' OR m.deviation_flag = 1) ${projectFilter}`,
+      params
     );
     
     const completed = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM markers WHERE status_code = 'completed'"
+      `SELECT COUNT(*) as count FROM markers m WHERE m.status_code = 'completed' ${projectFilter}`,
+      params
     );
     
     return {
@@ -692,10 +705,16 @@ export const dashboardService = {
     };
   },
 
-  async getUnresolvedProblemsCount(): Promise<number> {
+  async getUnresolvedProblemsCount(projectId?: string): Promise<number> {
     const db = await getDatabase();
+    const projectFilter = projectId
+      ? "AND marker_id IN (SELECT m.id FROM markers m INNER JOIN plans p ON m.plan_id = p.id WHERE p.project_id = ?)"
+      : "";
+    const params = projectId ? [projectId] : [];
+    
     const result = await db.getFirstAsync<{ count: number }>(
-      "SELECT COUNT(*) as count FROM problems WHERE resolved_at IS NULL"
+      `SELECT COUNT(*) as count FROM problems WHERE resolved_at IS NULL ${projectFilter}`,
+      params
     );
     return result?.count || 0;
   },
@@ -721,9 +740,11 @@ export const dashboardService = {
     }));
   },
 
-  async getMarkersWithProblems(): Promise<ProblemItem[]> {
+  async getMarkersWithProblems(projectId?: string): Promise<ProblemItem[]> {
     const db = await getDatabase();
     const problems: ProblemItem[] = [];
+    const projectFilter = projectId ? "AND p.project_id = ?" : "";
+    const params = projectId ? [projectId] : [];
 
     const notCompleted = await db.getAllAsync<{
       id: string;
@@ -734,7 +755,8 @@ export const dashboardService = {
       `SELECT m.id, m.code_human, m.element_type_code, m.plan_id
        FROM markers m
        INNER JOIN plans p ON m.plan_id = p.id
-       WHERE m.status_code != 'completed' AND m.status_code != 'issue'`
+       WHERE m.status_code != 'completed' AND m.status_code != 'issue' ${projectFilter}`,
+      params
     );
 
     for (const row of notCompleted) {
@@ -758,7 +780,8 @@ export const dashboardService = {
       `SELECT m.id, m.code_human, m.element_type_code, m.plan_id
        FROM markers m
        INNER JOIN plans p ON m.plan_id = p.id
-       WHERE m.deviation_flag = 1`
+       WHERE m.deviation_flag = 1 ${projectFilter}`,
+      params
     );
 
     for (const row of withDeviation) {
@@ -785,7 +808,8 @@ export const dashboardService = {
        FROM markers m
        INNER JOIN plans p ON m.plan_id = p.id
        WHERE m.status_code = 'completed'
-       AND m.id NOT IN (SELECT marker_id FROM marker_photos)`
+       AND m.id NOT IN (SELECT marker_id FROM marker_photos) ${projectFilter}`,
+      params
     );
 
     for (const row of missingPhoto) {
@@ -805,8 +829,8 @@ export const dashboardService = {
     return problems;
   },
 
-  async getProblemsByFilter(filter: Problem["reason"]): Promise<ProblemItem[]> {
-    const allProblems = await this.getMarkersWithProblems();
+  async getProblemsByFilter(filter: Problem["reason"], projectId?: string): Promise<ProblemItem[]> {
+    const allProblems = await this.getMarkersWithProblems(projectId);
     return allProblems.filter((p) => p.reason === filter);
   },
 };
