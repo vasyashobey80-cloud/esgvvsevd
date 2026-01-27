@@ -52,6 +52,21 @@ Preferred communication style: Simple, everyday language.
 
 **Premium UX Focus**: Large touch targets, haptic feedback, smooth animations, and high contrast for outdoor visibility. The radial marker placement menu is designed as a signature interaction.
 
+**Status Flow Rules**: Each element type (outlet, switch, sensor, etc.) has its own status workflow defined in `client/lib/data.ts`. Status transitions are validated by `client/lib/status-rules.ts` which checks requirements (e.g., photo needed for completion, prerequisite statuses). Status colors are standardized across the app.
+
+**Feature Flags**: The app uses a modular feature flag system (`client/lib/feature-flags.ts`) to toggle features:
+- `RADIAL_MENU_ENABLED`: Quick marker placement with system preselection (currently disabled, ready for activation)
+- `PDF_VIEWER_ENABLED`: PDF rendering using WebView + PDF.js
+
+**Multi-Page PDF Support**: Markers include a `pageIndex` field to track which page they belong to. The PlanViewerScreen supports page navigation for multi-page PDF plans.
+
+**Deviation Tracking**: Markers can be flagged with deviations requiring a minimum 5-character reason. Validation occurs in MarkerDetailsScreen with translations for all supported languages.
+
+**Dashboard Problem Detection**: The dashboard queries identify three types of problems:
+1. Markers with status !== 'completed'
+2. Markers with deviation flags
+3. Markers missing required photos
+
 ## External Dependencies
 
 ### Database
