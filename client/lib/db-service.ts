@@ -159,6 +159,8 @@ export const markersService = {
       element_type_code: string;
       x: number;
       y: number;
+      planned_x: number | null;
+      planned_y: number | null;
       page_index: number;
       status_code: string;
       code_human: string;
@@ -176,6 +178,8 @@ export const markersService = {
       elementTypeCode: row.element_type_code,
       x: row.x,
       y: row.y,
+      plannedX: row.planned_x ?? row.x,
+      plannedY: row.planned_y ?? row.y,
       pageIndex: row.page_index,
       statusCode: row.status_code,
       codeHuman: row.code_human,
@@ -196,6 +200,8 @@ export const markersService = {
       element_type_code: string;
       x: number;
       y: number;
+      planned_x: number | null;
+      planned_y: number | null;
       page_index: number;
       status_code: string;
       code_human: string;
@@ -215,6 +221,8 @@ export const markersService = {
       elementTypeCode: row.element_type_code,
       x: row.x,
       y: row.y,
+      plannedX: row.planned_x ?? row.x,
+      plannedY: row.planned_y ?? row.y,
       pageIndex: row.page_index,
       statusCode: row.status_code,
       codeHuman: row.code_human,
@@ -233,12 +241,14 @@ export const markersService = {
     const timestamp = now();
     
     await db.runAsync(
-      `INSERT INTO markers (id, plan_id, element_type_code, x, y, page_index, status_code, code_human, assigned_to_user_id, deviation_flag, deviation_note, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO markers (id, plan_id, element_type_code, x, y, planned_x, planned_y, page_index, status_code, code_human, assigned_to_user_id, deviation_flag, deviation_note, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         marker.planSheetId,
         marker.elementTypeCode,
+        marker.x,
+        marker.y,
         marker.x,
         marker.y,
         marker.pageIndex,
@@ -258,6 +268,8 @@ export const markersService = {
     return {
       ...marker,
       id,
+      plannedX: marker.x,
+      plannedY: marker.y,
       createdAt: timestamp,
       updatedAt: timestamp,
     };

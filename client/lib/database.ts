@@ -51,6 +51,8 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
       element_type_code TEXT NOT NULL,
       x REAL NOT NULL,
       y REAL NOT NULL,
+      planned_x REAL,
+      planned_y REAL,
       page_index INTEGER NOT NULL DEFAULT 0,
       status_code TEXT NOT NULL DEFAULT 'planned',
       code_human TEXT NOT NULL,

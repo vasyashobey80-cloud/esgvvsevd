@@ -125,6 +125,8 @@ const en = {
     markers: "markers",
     copyHint: "Tap to place a copy",
     selectToCopy: "Select a marker to copy",
+    planned: "Planned",
+    actual: "Actual",
   },
   plans: {
     title: "Plans",
@@ -318,6 +320,8 @@ const cs = {
     markers: "bodů",
     copyHint: "Klepněte pro umístění kopie",
     selectToCopy: "Vyberte bod ke kopírování",
+    planned: "Plán",
+    actual: "Skutečnost",
   },
   plans: {
     title: "Výkresy",
@@ -511,6 +515,8 @@ const uk = {
     markers: "точок",
     copyHint: "Натисніть, щоб розмістити копію",
     selectToCopy: "Виберіть точку для копіювання",
+    planned: "Заплановано",
+    actual: "Фактично",
   },
   plans: {
     title: "Плани",

@@ -47,6 +47,8 @@ export interface Marker {
   elementTypeCode: string;
   x: number;
   y: number;
+  plannedX?: number;
+  plannedY?: number;
   pageIndex: number;
   statusCode: string;
   codeHuman: string;

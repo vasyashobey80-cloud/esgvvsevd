@@ -51,6 +51,7 @@ export default function PlanViewerScreen() {
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(highlightMarkerId);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isCopyMode, setIsCopyMode] = useState(false);
+  const [showPlanned, setShowPlanned] = useState(false);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [radialMenuVisible, setRadialMenuVisible] = useState(false);
   const [radialMenuPosition, setRadialMenuPosition] = useState({ x: 0, y: 0 });
@@ -210,6 +211,19 @@ export default function PlanViewerScreen() {
     }
   }, [isEditMode]);
 
+  const togglePlannedView = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setShowPlanned((prev) => !prev);
+  }, []);
+
+  const displayMarkers = showPlanned
+    ? markers.map((m) => ({
+        ...m,
+        x: m.plannedX ?? m.x,
+        y: m.plannedY ?? m.y,
+      }))
+    : markers;
+
   const pinchGesture = Gesture.Pinch()
     .onUpdate((event) => {
       scale.value = Math.max(0.5, Math.min(4, savedScale.value * event.scale));
@@ -314,7 +328,7 @@ export default function PlanViewerScreen() {
                 )}
 
                 <MarkerOverlay
-                  markers={markers}
+                  markers={displayMarkers}
                   containerWidth={containerWidth}
                   containerHeight={containerHeight}
                   scale={scale.value}
@@ -325,7 +339,7 @@ export default function PlanViewerScreen() {
                   onMarkerLongPress={handleMarkerLongPress}
                   onMarkerMove={handleMarkerMove}
                   onEmptyPress={handleEmptyPress}
-                  isEditMode={isEditMode}
+                  isEditMode={isEditMode && !showPlanned}
                 />
               </View>
             </Animated.View>
@@ -356,8 +370,19 @@ export default function PlanViewerScreen() {
               />
             </Pressable>
             <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
+            <Pressable
+              style={[styles.toolbarButton, showPlanned && styles.toolbarButtonActive]}
+              onPress={togglePlannedView}
+            >
+              <Feather
+                name={showPlanned ? "eye" : "eye-off"}
+                size={22}
+                color={showPlanned ? Colors.light.accent : theme.textSecondary}
+              />
+            </Pressable>
+            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
             <ThemedText style={[styles.markerCount, { color: theme.textSecondary }]}>
-              {markers.length} {t("plan.markers")}
+              {showPlanned ? t("plan.planned") : t("plan.actual")}
             </ThemedText>
           </View>
         </View>
