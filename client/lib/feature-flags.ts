@@ -1,6 +1,6 @@
 export const FeatureFlags = {
   PDF_VIEWER_ENABLED: true,
-  RADIAL_MENU_ENABLED: false,
+  RADIAL_MENU_ENABLED: true,
   MULTI_PAGE_PDF: true,
   OFFLINE_SYNC_ENABLED: true,
 };

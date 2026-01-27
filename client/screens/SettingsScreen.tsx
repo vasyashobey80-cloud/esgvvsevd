@@ -13,6 +13,7 @@ import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getCacheSize, clearAllData } from "@/lib/storage";
+import { loadDemoData, clearAllDemoData, getDemoDataStats } from "@/lib/seed-data";
 
 const LANGUAGES = [
   { code: "en" as const, name: "English", flag: "GB" },
@@ -28,15 +29,23 @@ export default function SettingsScreen() {
   const { language, setLanguage } = useLanguage();
 
   const [cacheSize, setCacheSize] = useState("0 B");
+  const [demoStats, setDemoStats] = useState<{ plans: number; markers: number; problems: number }>({ plans: 0, markers: 0, problems: 0 });
+  const [isLoadingDemo, setIsLoadingDemo] = useState(false);
 
   const loadCacheSize = useCallback(async () => {
     const size = await getCacheSize();
     setCacheSize(size);
   }, []);
 
+  const loadStats = useCallback(async () => {
+    const stats = await getDemoDataStats();
+    setDemoStats(stats);
+  }, []);
+
   useEffect(() => {
     loadCacheSize();
-  }, [loadCacheSize]);
+    loadStats();
+  }, [loadCacheSize, loadStats]);
 
   const handleLanguageSelect = async (langCode: "en" | "cs" | "uk") => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -47,6 +56,38 @@ export default function SettingsScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await clearAllData();
     await loadCacheSize();
+  };
+
+  const handleLoadDemo = async () => {
+    setIsLoadingDemo(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await loadDemoData();
+      await loadStats();
+      await loadCacheSize();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Failed to load demo data:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsLoadingDemo(false);
+    }
+  };
+
+  const handleResetData = async () => {
+    setIsLoadingDemo(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    try {
+      await clearAllDemoData();
+      await loadStats();
+      await loadCacheSize();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Failed to reset data:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsLoadingDemo(false);
+    }
   };
 
   const currentLanguage = LANGUAGES.find((l) => l.code === language);
@@ -104,6 +145,35 @@ export default function SettingsScreen() {
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(300).duration(400)}>
+        <ThemedText
+          style={[styles.sectionTitle, { color: theme.textSecondary }]}
+        >
+          {t("settings.demoData")}
+        </ThemedText>
+        <View style={styles.section}>
+          <SettingsRow
+            icon="database"
+            label={t("settings.currentData")}
+            value={`${demoStats.plans} ${t("nav.plans")}, ${demoStats.markers} ${t("plan.markers")}`}
+            showChevron={false}
+          />
+          <SettingsRow
+            icon="download"
+            label={isLoadingDemo ? t("settings.loading") : t("settings.loadDemo")}
+            onPress={handleLoadDemo}
+            showChevron={false}
+          />
+          <SettingsRow
+            icon="refresh-cw"
+            label={t("settings.resetData")}
+            onPress={handleResetData}
+            destructive
+            showChevron={false}
+          />
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(400).duration(400)}>
         <ThemedText
           style={[styles.sectionTitle, { color: theme.textSecondary }]}
         >

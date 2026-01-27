@@ -185,6 +185,11 @@ const en = {
     clearCache: "Clear cache",
     account: "Account",
     version: "Version",
+    demoData: "Demo Data",
+    currentData: "Current data",
+    loadDemo: "Load demo data",
+    resetData: "Reset all data",
+    loading: "Loading...",
   },
 };
 
@@ -371,6 +376,11 @@ const cs = {
     clearCache: "Vymazat cache",
     account: "Účet",
     version: "Verze",
+    demoData: "Demo data",
+    currentData: "Aktuální data",
+    loadDemo: "Načíst demo data",
+    resetData: "Smazat všechna data",
+    loading: "Načítání...",
   },
 };
 
@@ -557,6 +567,11 @@ const uk = {
     clearCache: "Очистити кеш",
     account: "Обліковий запис",
     version: "Версія",
+    demoData: "Демо дані",
+    currentData: "Поточні дані",
+    loadDemo: "Завантажити демо",
+    resetData: "Скинути всі дані",
+    loading: "Завантаження...",
   },
 };
 
