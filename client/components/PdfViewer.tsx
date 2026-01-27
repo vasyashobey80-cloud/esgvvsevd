@@ -1,0 +1,215 @@
+import React, { useRef, useState, useCallback } from "react";
+import { StyleSheet, View, ActivityIndicator } from "react-native";
+import { WebView } from "react-native-webview";
+import { ThemedText } from "./ThemedText";
+import { useTheme } from "@/hooks/useTheme";
+import { Colors } from "@/constants/theme";
+
+interface PdfViewerProps {
+  uri: string;
+  onLoad?: () => void;
+  onError?: (error: string) => void;
+  onPageChange?: (page: number, totalPages: number) => void;
+}
+
+export function PdfViewer({ uri, onLoad, onError, onPageChange }: PdfViewerProps) {
+  const { theme } = useTheme();
+  const webViewRef = useRef<WebView>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleMessage = useCallback(
+    (event: { nativeEvent: { data: string } }) => {
+      try {
+        const message = JSON.parse(event.nativeEvent.data);
+        if (message.type === "loaded") {
+          setLoading(false);
+          onLoad?.();
+        } else if (message.type === "error") {
+          setLoading(false);
+          setError(message.message);
+          onError?.(message.message);
+        } else if (message.type === "pagechange") {
+          onPageChange?.(message.page, message.totalPages);
+        }
+      } catch {}
+    },
+    [onLoad, onError, onPageChange]
+  );
+
+  const pdfViewerHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=4.0, user-scalable=yes">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { 
+      width: 100%; 
+      height: 100%; 
+      overflow: hidden;
+      background: ${theme.backgroundDefault};
+      touch-action: pan-x pan-y pinch-zoom;
+    }
+    #pdf-container {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    canvas {
+      display: block;
+      margin: 0 auto;
+    }
+    .page-container {
+      margin-bottom: 8px;
+    }
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: ${theme.textSecondary};
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #error {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: ${Colors.light.statusError};
+      font-family: system-ui, -apple-system, sans-serif;
+      text-align: center;
+      padding: 20px;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <div id="pdf-container"></div>
+  <div id="loading">Loading PDF...</div>
+  <div id="error" style="display:none;"></div>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    
+    const container = document.getElementById('pdf-container');
+    const loadingEl = document.getElementById('loading');
+    const errorEl = document.getElementById('error');
+    
+    let currentScale = 1.5;
+    let pdfDoc = null;
+    
+    function sendMessage(type, data = {}) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type, ...data }));
+    }
+    
+    async function renderPage(pageNum) {
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: currentScale });
+      
+      const pageContainer = document.createElement('div');
+      pageContainer.className = 'page-container';
+      pageContainer.dataset.page = pageNum;
+      
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      canvas.height = viewport.height;
+      canvas.width = viewport.width;
+      
+      pageContainer.appendChild(canvas);
+      container.appendChild(pageContainer);
+      
+      await page.render({ canvasContext: context, viewport: viewport }).promise;
+    }
+    
+    async function loadPdf(url) {
+      try {
+        loadingEl.style.display = 'block';
+        errorEl.style.display = 'none';
+        container.innerHTML = '';
+        
+        pdfDoc = await pdfjsLib.getDocument(url).promise;
+        
+        for (let i = 1; i <= pdfDoc.numPages; i++) {
+          await renderPage(i);
+        }
+        
+        loadingEl.style.display = 'none';
+        sendMessage('loaded', { totalPages: pdfDoc.numPages });
+      } catch (err) {
+        loadingEl.style.display = 'none';
+        errorEl.style.display = 'block';
+        errorEl.textContent = 'Failed to load PDF: ' + err.message;
+        sendMessage('error', { message: err.message });
+      }
+    }
+    
+    loadPdf('${uri}');
+  </script>
+</body>
+</html>
+  `;
+
+  if (error) {
+    return (
+      <View style={[styles.container, styles.center, { backgroundColor: theme.backgroundDefault }]}>
+        <ThemedText style={[styles.errorText, { color: Colors.light.statusError }]}>
+          Failed to load PDF
+        </ThemedText>
+        <ThemedText style={{ color: theme.textSecondary }}>{error}</ThemedText>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.backgroundDefault }]}>
+      <WebView
+        ref={webViewRef}
+        source={{ html: pdfViewerHtml }}
+        style={styles.webview}
+        onMessage={handleMessage}
+        javaScriptEnabled
+        domStorageEnabled
+        allowFileAccess
+        allowUniversalAccessFromFileURLs
+        mixedContentMode="always"
+        scrollEnabled={false}
+        scalesPageToFit={false}
+        showsHorizontalScrollIndicator={false}
+        showsVerticalScrollIndicator={true}
+      />
+      {loading ? (
+        <View style={[styles.loadingOverlay, { backgroundColor: theme.backgroundDefault }]}>
+          <ActivityIndicator size="large" color={Colors.light.accent} />
+          <ThemedText style={{ marginTop: 12, color: theme.textSecondary }}>
+            Loading PDF...
+          </ThemedText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  center: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  webview: {
+    flex: 1,
+    backgroundColor: "transparent",
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: "600",
+    marginBottom: 8,
+  },
+});

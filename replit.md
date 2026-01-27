@@ -42,7 +42,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Key Design Decisions
 
-**Offline-First Approach**: The app stores all critical data locally using AsyncStorage. This ensures electricians can work without internet on construction sites. Server sync will use an event-based push/pull pattern.
+**Offline-First Approach**: The app stores all critical data locally using SQLite (expo-sqlite) for plans, markers, photos, and problems. AsyncStorage is only used for settings (language/theme preferences). This ensures electricians can work without internet on construction sites. Server sync will use a local event queue (local_events table) for push/pull pattern.
 
 **Language Switching**: The i18n system uses language-dependent keys on all navigators (RootStackNavigator, MainTabNavigator, and all stack navigators) to force complete re-renders when the language changes. This ensures tab bar labels, headers, and all UI text update immediately when users switch between English, Czech, and Ukrainian.
 
@@ -60,7 +60,9 @@ Preferred communication style: Simple, everyday language.
 
 ### Frontend Services
 - Expo managed workflow for builds and development
-- AsyncStorage for offline data persistence
+- SQLite (expo-sqlite) for offline data persistence (plans, markers, photos, problems)
+- AsyncStorage only for settings (language, theme preferences)
+- Expo Image Picker for photo attachments
 - Expo Haptics for tactile feedback
 - Expo Localization for device language detection
 

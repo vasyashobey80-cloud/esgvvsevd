@@ -36,6 +36,7 @@ export interface PlanSheet {
   floorName: string;
   revision: number;
   pageCount: number;
+  pdfUri?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,6 +52,7 @@ export interface Marker {
   assignedToUserId?: string;
   deviationFlag: boolean;
   deviationNote?: string;
+  notes?: string;
   createdAt: string;
   updatedAt: string;
 }

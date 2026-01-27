@@ -1,0 +1,546 @@
+import { getDatabase } from "./database";
+import type { PlanSheet, Marker, Problem } from "./data";
+
+export interface MarkerPhoto {
+  id: string;
+  markerId: string;
+  uri: string;
+  statusAtCapture: string;
+  caption?: string;
+  createdAt: string;
+}
+
+export interface LocalEvent {
+  id: string;
+  entityType: "plan" | "marker" | "marker_photo" | "problem";
+  entityId: string;
+  action: "create" | "update" | "delete";
+  payload: string;
+  createdAt: string;
+  syncedAt?: string;
+}
+
+const generateId = (): string => {
+  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+};
+
+const now = (): string => new Date().toISOString();
+
+export const plansService = {
+  async getAll(): Promise<PlanSheet[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      name: string;
+      floor_name: string;
+      revision: number;
+      page_count: number;
+      pdf_uri: string | null;
+      created_at: string;
+      updated_at: string;
+    }>("SELECT * FROM plans ORDER BY updated_at DESC");
+    
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      floorName: row.floor_name,
+      revision: row.revision,
+      pageCount: row.page_count,
+      pdfUri: row.pdf_uri || undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
+  },
+
+  async getById(id: string): Promise<PlanSheet | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{
+      id: string;
+      name: string;
+      floor_name: string;
+      revision: number;
+      page_count: number;
+      pdf_uri: string | null;
+      created_at: string;
+      updated_at: string;
+    }>("SELECT * FROM plans WHERE id = ?", [id]);
+    
+    if (!row) return null;
+    
+    return {
+      id: row.id,
+      name: row.name,
+      floorName: row.floor_name,
+      revision: row.revision,
+      pageCount: row.page_count,
+      pdfUri: row.pdf_uri || undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  },
+
+  async create(plan: Omit<PlanSheet, "id" | "createdAt" | "updatedAt"> & { pdfUri?: string }): Promise<PlanSheet> {
+    const db = await getDatabase();
+    const id = generateId();
+    const timestamp = now();
+    
+    await db.runAsync(
+      `INSERT INTO plans (id, name, floor_name, revision, page_count, pdf_uri, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, plan.name, plan.floorName, plan.revision, plan.pageCount, plan.pdfUri || null, timestamp, timestamp]
+    );
+    
+    await addLocalEvent("plan", id, "create", { ...plan, id });
+    
+    return {
+      id,
+      name: plan.name,
+      floorName: plan.floorName,
+      revision: plan.revision,
+      pageCount: plan.pageCount,
+      pdfUri: plan.pdfUri,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+  },
+
+  async update(id: string, updates: Partial<Omit<PlanSheet, "id" | "createdAt">>): Promise<void> {
+    const db = await getDatabase();
+    const timestamp = now();
+    
+    const setClause: string[] = ["updated_at = ?"];
+    const values: (string | number | null)[] = [timestamp];
+    
+    if (updates.name !== undefined) {
+      setClause.push("name = ?");
+      values.push(updates.name);
+    }
+    if (updates.floorName !== undefined) {
+      setClause.push("floor_name = ?");
+      values.push(updates.floorName);
+    }
+    if (updates.revision !== undefined) {
+      setClause.push("revision = ?");
+      values.push(updates.revision);
+    }
+    if (updates.pageCount !== undefined) {
+      setClause.push("page_count = ?");
+      values.push(updates.pageCount);
+    }
+    if ((updates as any).pdfUri !== undefined) {
+      setClause.push("pdf_uri = ?");
+      values.push((updates as any).pdfUri);
+    }
+    
+    values.push(id);
+    
+    await db.runAsync(`UPDATE plans SET ${setClause.join(", ")} WHERE id = ?`, values);
+    await addLocalEvent("plan", id, "update", updates);
+  },
+
+  async delete(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("DELETE FROM plans WHERE id = ?", [id]);
+    await addLocalEvent("plan", id, "delete", { id });
+  },
+};
+
+export const markersService = {
+  async getByPlanId(planId: string): Promise<Marker[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      plan_id: string;
+      element_type_code: string;
+      x: number;
+      y: number;
+      status_code: string;
+      code_human: string;
+      assigned_to_user_id: string | null;
+      deviation_flag: number;
+      deviation_note: string | null;
+      notes: string | null;
+      created_at: string;
+      updated_at: string;
+    }>("SELECT * FROM markers WHERE plan_id = ? ORDER BY created_at DESC", [planId]);
+    
+    return rows.map((row) => ({
+      id: row.id,
+      planSheetId: row.plan_id,
+      elementTypeCode: row.element_type_code,
+      x: row.x,
+      y: row.y,
+      statusCode: row.status_code,
+      codeHuman: row.code_human,
+      assignedToUserId: row.assigned_to_user_id || undefined,
+      deviationFlag: row.deviation_flag === 1,
+      deviationNote: row.deviation_note || undefined,
+      notes: row.notes || undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
+  },
+
+  async getById(id: string): Promise<Marker | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{
+      id: string;
+      plan_id: string;
+      element_type_code: string;
+      x: number;
+      y: number;
+      status_code: string;
+      code_human: string;
+      assigned_to_user_id: string | null;
+      deviation_flag: number;
+      deviation_note: string | null;
+      notes: string | null;
+      created_at: string;
+      updated_at: string;
+    }>("SELECT * FROM markers WHERE id = ?", [id]);
+    
+    if (!row) return null;
+    
+    return {
+      id: row.id,
+      planSheetId: row.plan_id,
+      elementTypeCode: row.element_type_code,
+      x: row.x,
+      y: row.y,
+      statusCode: row.status_code,
+      codeHuman: row.code_human,
+      assignedToUserId: row.assigned_to_user_id || undefined,
+      deviationFlag: row.deviation_flag === 1,
+      deviationNote: row.deviation_note || undefined,
+      notes: row.notes || undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  },
+
+  async create(marker: Omit<Marker, "id" | "createdAt" | "updatedAt">): Promise<Marker> {
+    const db = await getDatabase();
+    const id = generateId();
+    const timestamp = now();
+    
+    await db.runAsync(
+      `INSERT INTO markers (id, plan_id, element_type_code, x, y, status_code, code_human, assigned_to_user_id, deviation_flag, deviation_note, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        marker.planSheetId,
+        marker.elementTypeCode,
+        marker.x,
+        marker.y,
+        marker.statusCode,
+        marker.codeHuman,
+        marker.assignedToUserId || null,
+        marker.deviationFlag ? 1 : 0,
+        marker.deviationNote || null,
+        (marker as any).notes || null,
+        timestamp,
+        timestamp,
+      ]
+    );
+    
+    await addLocalEvent("marker", id, "create", { ...marker, id });
+    
+    return {
+      ...marker,
+      id,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+  },
+
+  async update(id: string, updates: Partial<Omit<Marker, "id" | "createdAt">>): Promise<void> {
+    const db = await getDatabase();
+    const timestamp = now();
+    
+    const setClause: string[] = ["updated_at = ?"];
+    const values: (string | number | null)[] = [timestamp];
+    
+    if (updates.x !== undefined) {
+      setClause.push("x = ?");
+      values.push(updates.x);
+    }
+    if (updates.y !== undefined) {
+      setClause.push("y = ?");
+      values.push(updates.y);
+    }
+    if (updates.statusCode !== undefined) {
+      setClause.push("status_code = ?");
+      values.push(updates.statusCode);
+    }
+    if (updates.codeHuman !== undefined) {
+      setClause.push("code_human = ?");
+      values.push(updates.codeHuman);
+    }
+    if (updates.assignedToUserId !== undefined) {
+      setClause.push("assigned_to_user_id = ?");
+      values.push(updates.assignedToUserId || null);
+    }
+    if (updates.deviationFlag !== undefined) {
+      setClause.push("deviation_flag = ?");
+      values.push(updates.deviationFlag ? 1 : 0);
+    }
+    if (updates.deviationNote !== undefined) {
+      setClause.push("deviation_note = ?");
+      values.push(updates.deviationNote || null);
+    }
+    if ((updates as any).notes !== undefined) {
+      setClause.push("notes = ?");
+      values.push((updates as any).notes || null);
+    }
+    
+    values.push(id);
+    
+    await db.runAsync(`UPDATE markers SET ${setClause.join(", ")} WHERE id = ?`, values);
+    await addLocalEvent("marker", id, "update", updates);
+  },
+
+  async delete(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("DELETE FROM markers WHERE id = ?", [id]);
+    await addLocalEvent("marker", id, "delete", { id });
+  },
+
+  async move(id: string, x: number, y: number): Promise<void> {
+    await this.update(id, { x, y });
+  },
+};
+
+export const markerPhotosService = {
+  async getByMarkerId(markerId: string): Promise<MarkerPhoto[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      marker_id: string;
+      uri: string;
+      status_at_capture: string;
+      caption: string | null;
+      created_at: string;
+    }>("SELECT * FROM marker_photos WHERE marker_id = ? ORDER BY created_at DESC", [markerId]);
+    
+    return rows.map((row) => ({
+      id: row.id,
+      markerId: row.marker_id,
+      uri: row.uri,
+      statusAtCapture: row.status_at_capture,
+      caption: row.caption || undefined,
+      createdAt: row.created_at,
+    }));
+  },
+
+  async create(photo: Omit<MarkerPhoto, "id" | "createdAt">): Promise<MarkerPhoto> {
+    const db = await getDatabase();
+    const id = generateId();
+    const timestamp = now();
+    
+    await db.runAsync(
+      `INSERT INTO marker_photos (id, marker_id, uri, status_at_capture, caption, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, photo.markerId, photo.uri, photo.statusAtCapture, photo.caption || null, timestamp]
+    );
+    
+    await addLocalEvent("marker_photo", id, "create", { ...photo, id });
+    
+    return {
+      ...photo,
+      id,
+      createdAt: timestamp,
+    };
+  },
+
+  async delete(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("DELETE FROM marker_photos WHERE id = ?", [id]);
+    await addLocalEvent("marker_photo", id, "delete", { id });
+  },
+};
+
+export const problemsService = {
+  async getAll(): Promise<Problem[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      marker_id: string;
+      element_type_code: string;
+      floor_name: string;
+      reason: string;
+      created_at: string;
+      resolved_at: string | null;
+    }>("SELECT * FROM problems WHERE resolved_at IS NULL ORDER BY created_at DESC");
+    
+    return rows.map((row) => ({
+      id: row.id,
+      markerId: row.marker_id,
+      elementTypeCode: row.element_type_code,
+      floorName: row.floor_name,
+      reason: row.reason as Problem["reason"],
+      createdAt: row.created_at,
+    }));
+  },
+
+  async getByMarkerId(markerId: string): Promise<Problem[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      marker_id: string;
+      element_type_code: string;
+      floor_name: string;
+      reason: string;
+      created_at: string;
+      resolved_at: string | null;
+    }>("SELECT * FROM problems WHERE marker_id = ? ORDER BY created_at DESC", [markerId]);
+    
+    return rows.map((row) => ({
+      id: row.id,
+      markerId: row.marker_id,
+      elementTypeCode: row.element_type_code,
+      floorName: row.floor_name,
+      reason: row.reason as Problem["reason"],
+      createdAt: row.created_at,
+    }));
+  },
+
+  async create(problem: Omit<Problem, "id" | "createdAt">): Promise<Problem> {
+    const db = await getDatabase();
+    const id = generateId();
+    const timestamp = now();
+    
+    await db.runAsync(
+      `INSERT INTO problems (id, marker_id, element_type_code, floor_name, reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, problem.markerId, problem.elementTypeCode, problem.floorName, problem.reason, timestamp]
+    );
+    
+    return {
+      ...problem,
+      id,
+      createdAt: timestamp,
+    };
+  },
+
+  async resolve(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("UPDATE problems SET resolved_at = ? WHERE id = ?", [now(), id]);
+  },
+};
+
+export const dashboardService = {
+  async getTodayStats(): Promise<{
+    markersCreated: number;
+    markersUpdated: number;
+    markersCompleted: number;
+  }> {
+    const db = await getDatabase();
+    const today = new Date().toISOString().split("T")[0];
+    
+    const created = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM markers WHERE DATE(created_at) = ?",
+      [today]
+    );
+    
+    const updated = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM markers WHERE DATE(updated_at) = ? AND created_at != updated_at",
+      [today]
+    );
+    
+    const completed = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM markers WHERE DATE(updated_at) = ? AND status_code = 'completed'",
+      [today]
+    );
+    
+    return {
+      markersCreated: created?.count || 0,
+      markersUpdated: updated?.count || 0,
+      markersCompleted: completed?.count || 0,
+    };
+  },
+
+  async getUnresolvedProblemsCount(): Promise<number> {
+    const db = await getDatabase();
+    const result = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM problems WHERE resolved_at IS NULL"
+    );
+    return result?.count || 0;
+  },
+
+  async getRecentProblems(limit: number = 5): Promise<Problem[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      marker_id: string;
+      element_type_code: string;
+      floor_name: string;
+      reason: string;
+      created_at: string;
+    }>("SELECT * FROM problems WHERE resolved_at IS NULL ORDER BY created_at DESC LIMIT ?", [limit]);
+    
+    return rows.map((row) => ({
+      id: row.id,
+      markerId: row.marker_id,
+      elementTypeCode: row.element_type_code,
+      floorName: row.floor_name,
+      reason: row.reason as Problem["reason"],
+      createdAt: row.created_at,
+    }));
+  },
+};
+
+const addLocalEvent = async (
+  entityType: LocalEvent["entityType"],
+  entityId: string,
+  action: LocalEvent["action"],
+  payload: Record<string, unknown>
+): Promise<void> => {
+  try {
+    const db = await getDatabase();
+    const id = generateId();
+    const timestamp = now();
+    
+    await db.runAsync(
+      `INSERT INTO local_events (id, entity_type, entity_id, action, payload, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, entityType, entityId, action, JSON.stringify(payload), timestamp]
+    );
+  } catch (error) {
+    console.error("Failed to add local event:", error);
+  }
+};
+
+export const localEventsService = {
+  async getUnsynced(): Promise<LocalEvent[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      entity_type: string;
+      entity_id: string;
+      action: string;
+      payload: string;
+      created_at: string;
+      synced_at: string | null;
+    }>("SELECT * FROM local_events WHERE synced_at IS NULL ORDER BY created_at ASC");
+    
+    return rows.map((row) => ({
+      id: row.id,
+      entityType: row.entity_type as LocalEvent["entityType"],
+      entityId: row.entity_id,
+      action: row.action as LocalEvent["action"],
+      payload: row.payload,
+      createdAt: row.created_at,
+      syncedAt: row.synced_at || undefined,
+    }));
+  },
+
+  async markSynced(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("UPDATE local_events SET synced_at = ? WHERE id = ?", [now(), id]);
+  },
+
+  async clearSynced(): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("DELETE FROM local_events WHERE synced_at IS NOT NULL");
+  },
+};

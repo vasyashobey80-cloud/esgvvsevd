@@ -1,0 +1,334 @@
+import React, { useState, useCallback, useEffect } from "react";
+import {
+  StyleSheet,
+  View,
+  Dimensions,
+  ActivityIndicator,
+  Pressable,
+} from "react-native";
+import { useRoute, useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RouteProp } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+} from "react-native-reanimated";
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from "react-native-gesture-handler";
+
+import { ThemedText } from "@/components/ThemedText";
+import { ThemedView } from "@/components/ThemedView";
+import { MarkerOverlay } from "@/components/MarkerOverlay";
+import { useTheme } from "@/hooks/useTheme";
+import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { t } from "@/lib/i18n";
+import { markersService, plansService } from "@/lib/db-service";
+import type { Marker, PlanSheet } from "@/lib/data";
+import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+const PLAN_ASPECT_RATIO = 1.414;
+
+export default function PlanViewerScreen() {
+  const route = useRoute<RouteProp<PlansStackParamList, "PlanViewer">>();
+  const navigation = useNavigation<NativeStackNavigationProp<PlansStackParamList>>();
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+
+  const { planId } = route.params;
+  const [plan, setPlan] = useState<PlanSheet | null>(null);
+  const [markers, setMarkers] = useState<Marker[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>();
+  const [isEditMode, setIsEditMode] = useState(false);
+
+  const scale = useSharedValue(1);
+  const savedScale = useSharedValue(1);
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const savedTranslateX = useSharedValue(0);
+  const savedTranslateY = useSharedValue(0);
+
+  const containerWidth = SCREEN_WIDTH;
+  const containerHeight = containerWidth * PLAN_ASPECT_RATIO;
+
+  useEffect(() => {
+    loadData();
+  }, [planId]);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [planData, markersData] = await Promise.all([
+        plansService.getById(planId),
+        markersService.getByPlanId(planId),
+      ]);
+      setPlan(planData);
+      setMarkers(markersData);
+    } catch (error) {
+      console.error("Failed to load plan data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMarkerPress = useCallback((marker: Marker) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMarkerId(marker.id);
+    navigation.navigate("MarkerDetails", { markerId: marker.id, planId });
+  }, [navigation, planId]);
+
+  const handleMarkerLongPress = useCallback((marker: Marker) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    setSelectedMarkerId(marker.id);
+    setIsEditMode(true);
+  }, []);
+
+  const handleMarkerMove = useCallback(async (markerId: string, x: number, y: number) => {
+    try {
+      await markersService.move(markerId, x, y);
+      setMarkers((prev) =>
+        prev.map((m) => (m.id === markerId ? { ...m, x, y } : m))
+      );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Failed to move marker:", error);
+    }
+  }, []);
+
+  const handleEmptyPress = useCallback(
+    (x: number, y: number) => {
+      if (isEditMode) {
+        setIsEditMode(false);
+        setSelectedMarkerId(undefined);
+      } else {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        navigation.navigate("AddMarker", { planId, x, y });
+      }
+    },
+    [isEditMode, navigation, planId]
+  );
+
+  const toggleEditMode = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsEditMode((prev) => !prev);
+    if (isEditMode) {
+      setSelectedMarkerId(undefined);
+    }
+  }, [isEditMode]);
+
+  const pinchGesture = Gesture.Pinch()
+    .onUpdate((event) => {
+      scale.value = Math.max(0.5, Math.min(4, savedScale.value * event.scale));
+    })
+    .onEnd(() => {
+      savedScale.value = scale.value;
+    });
+
+  const panGesture = Gesture.Pan()
+    .minPointers(2)
+    .onUpdate((event) => {
+      translateX.value = savedTranslateX.value + event.translationX;
+      translateY.value = savedTranslateY.value + event.translationY;
+    })
+    .onEnd(() => {
+      savedTranslateX.value = translateX.value;
+      savedTranslateY.value = translateY.value;
+    });
+
+  const doubleTapGesture = Gesture.Tap()
+    .numberOfTaps(2)
+    .onEnd(() => {
+      if (scale.value > 1) {
+        scale.value = withSpring(1);
+        translateX.value = withSpring(0);
+        translateY.value = withSpring(0);
+        savedScale.value = 1;
+        savedTranslateX.value = 0;
+        savedTranslateY.value = 0;
+      } else {
+        scale.value = withSpring(2);
+        savedScale.value = 2;
+      }
+    });
+
+  const composedGesture = Gesture.Simultaneous(
+    pinchGesture,
+    panGesture,
+    doubleTapGesture
+  );
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: scale.value },
+    ],
+  }));
+
+  if (loading) {
+    return (
+      <ThemedView style={[styles.container, styles.center]}>
+        <ActivityIndicator size="large" color={Colors.light.accent} />
+      </ThemedView>
+    );
+  }
+
+  if (!plan) {
+    return (
+      <ThemedView style={[styles.container, styles.center]}>
+        <ThemedText>Plan not found</ThemedText>
+      </ThemedView>
+    );
+  }
+
+  return (
+    <GestureHandlerRootView style={styles.container}>
+      <ThemedView style={styles.container}>
+        <View style={[styles.planContainer, { height: containerHeight }]}>
+          <GestureDetector gesture={composedGesture}>
+            <Animated.View style={[styles.planContent, animatedStyle]}>
+              <View
+                style={[
+                  styles.planBackground,
+                  {
+                    width: containerWidth,
+                    height: containerHeight,
+                    backgroundColor: theme.backgroundDefault,
+                  },
+                ]}
+              >
+                {plan.pdfUri ? (
+                  <View style={styles.pdfPlaceholder}>
+                    <Feather name="file-text" size={48} color={theme.textTertiary} />
+                    <ThemedText style={[styles.pdfText, { color: theme.textSecondary }]}>
+                      {plan.name}
+                    </ThemedText>
+                    <ThemedText style={{ color: theme.textTertiary }}>
+                      {plan.floorName} - Rev {plan.revision}
+                    </ThemedText>
+                  </View>
+                ) : (
+                  <View style={styles.pdfPlaceholder}>
+                    <Feather name="image" size={64} color={theme.textTertiary} />
+                    <ThemedText style={[styles.pdfText, { color: theme.textSecondary }]}>
+                      {plan.name}
+                    </ThemedText>
+                    <ThemedText style={{ color: theme.textTertiary }}>
+                      Tap to add markers
+                    </ThemedText>
+                  </View>
+                )}
+
+                <MarkerOverlay
+                  markers={markers}
+                  containerWidth={containerWidth}
+                  containerHeight={containerHeight}
+                  scale={scale.value}
+                  offsetX={translateX.value}
+                  offsetY={translateY.value}
+                  selectedMarkerId={selectedMarkerId}
+                  onMarkerPress={handleMarkerPress}
+                  onMarkerLongPress={handleMarkerLongPress}
+                  onMarkerMove={handleMarkerMove}
+                  onEmptyPress={handleEmptyPress}
+                  isEditMode={isEditMode}
+                />
+              </View>
+            </Animated.View>
+          </GestureDetector>
+        </View>
+
+        <View style={[styles.toolbar, { bottom: insets.bottom + Spacing.lg }]}>
+          <View style={[styles.toolbarInner, { backgroundColor: theme.backgroundDefault }]}>
+            <Pressable
+              style={[styles.toolbarButton, isEditMode && styles.toolbarButtonActive]}
+              onPress={toggleEditMode}
+            >
+              <Feather
+                name="move"
+                size={22}
+                color={isEditMode ? Colors.light.accent : theme.textSecondary}
+              />
+            </Pressable>
+            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
+            <ThemedText style={[styles.markerCount, { color: theme.textSecondary }]}>
+              {markers.length} {t("plan.markers")}
+            </ThemedText>
+          </View>
+        </View>
+      </ThemedView>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  center: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  planContainer: {
+    flex: 1,
+    overflow: "hidden",
+  },
+  planContent: {
+    flex: 1,
+  },
+  planBackground: {
+    position: "relative",
+  },
+  pdfPlaceholder: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  pdfText: {
+    fontSize: 18,
+    fontWeight: "600",
+    marginTop: Spacing.md,
+  },
+  toolbar: {
+    position: "absolute",
+    left: Spacing.lg,
+    right: Spacing.lg,
+    alignItems: "center",
+  },
+  toolbarInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  toolbarButton: {
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+  },
+  toolbarButtonActive: {
+    backgroundColor: Colors.light.accent + "20",
+  },
+  toolbarDivider: {
+    width: 1,
+    height: 24,
+    marginHorizontal: Spacing.md,
+  },
+  markerCount: {
+    fontSize: 14,
+  },
+});
