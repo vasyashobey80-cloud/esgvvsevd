@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
@@ -23,6 +24,7 @@ import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 export default function CreateProjectScreen() {
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { setActiveProject } = useProject();
@@ -82,7 +84,10 @@ export default function CreateProjectScreen() {
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + Spacing["3xl"] },
+          { 
+            paddingTop: headerHeight + Spacing.xl,
+            paddingBottom: insets.bottom + Spacing["3xl"],
+          },
         ]}
         keyboardShouldPersistTaps="handled"
       >
@@ -201,7 +206,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing["2xl"],
-    paddingTop: Spacing["2xl"],
   },
   form: {
     gap: Spacing["2xl"],
