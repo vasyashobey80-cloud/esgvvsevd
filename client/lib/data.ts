@@ -47,12 +47,22 @@ export interface Marker {
   elementTypeCode: string;
   x: number;
   y: number;
+  pageIndex: number;
   statusCode: string;
   codeHuman: string;
   assignedToUserId?: string;
   deviationFlag: boolean;
   deviationNote?: string;
   notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  address?: string;
+  clientName?: string;
   createdAt: string;
   updatedAt: string;
 }

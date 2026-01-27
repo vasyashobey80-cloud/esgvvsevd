@@ -1,0 +1,111 @@
+⚠️ 2 критичні ризики, які треба закрити зараз
+1) WebView PDF в Expo Go — це тимчасовий костиль
+
+WebView-підхід може працювати для демо, але на реальному об’єкті:
+
+нестабільний zoom/pan
+
+продуктивність на великих PDF може просідати
+
+координати маркерів можуть “пливти” через масштабування всередині WebView
+
+✅ Правильно:
+
+Для MVP у Expo Go — можна WebView, АЛЕ координати треба рахувати в системі координат PDF-сторінки, а не екрана/DOM.
+
+Для реального продукту — плануй перехід на dev build (EAS) + нативний PDF renderer.
+
+Попроси агента зробити це як 2 режими:
+
+ExpoGoPdfViewer (WebView)
+
+NativePdfViewer (пізніше) — за feature flag
+
+2) Overlay маркерів має бути “нормалізований”, інакше все зламається
+
+Один-єдиний правильний варіант:
+
+маркер зберігає xNorm/yNorm (0..1) відносно сторінки
+
+рендерить їх як:
+x = xNorm * pageRenderWidth, y = yNorm * pageRenderHeight
+
+✅ І ще: обовʼязково зберігати:
+
+pageIndex (якщо PDF multi-page)
+
+rotation (optional)
+
+scale (optional)
+
+Якщо агент зараз пише “пікселі екрана” — потім не виправиш без міграцій.
+
+✅ Що потрібно зробити далі (мінімальний, правильний порядок)
+
+Скажи агенту пройти по цьому чеклісту — це “ядро ElectroPlan”:
+
+SQLite schema
+
+projects
+
+plan_sheets
+
+element_types
+
+markers
+
+marker_media
+
+issues
+
+local_event_queue
+
+Marker CRUD реально працює
+
+add marker (long press + + menu)
+
+move marker (drag)
+
+delete marker
+
+open marker details
+
+Status flows + rules per element type
+
+з seed даних
+
+completed тільки якщо rules виконані
+
+Dashboard queries
+
+problems = issue OR status != completed OR deviationFlag OR missing photo/test
+
+Planned vs Actual
+
+toggle mode
+
+deviation reason required (мінімум 5 символів)
+
+Sync тільки після цього
+
+навіть якщо бекенду ще нема — зробити local event queue і “mock sync”
+
+📌 Повідомлення, яке варто прямо зараз відправити Replit Agent (копіпаст)
+Good progress switching to expo-sqlite + plan viewer.
+
+CRITICAL: marker coordinates must be normalized to the PDF page, not screen pixels.
+Store xNorm/yNorm in [0..1] + pageIndex. Render as x = xNorm*pageWidth, y = yNorm*pageHeight.
+If you store pixel coords, markers will break on different devices/zoom.
+
+Also WebView PDF in Expo Go is acceptable only for demo. Implement it as a separate viewer module behind a flag:
+- ExpoGoPdfViewer (WebView)
+- NativePdfViewer (future dev build)
+Overlay must be outside the WebView OR you must compute coordinates based on the PDF page coordinate system.
+
+Next deliverables:
+1) SQLite tables: projects, plan_sheets, element_types, markers, marker_media, issues, local_event_queue
+2) Marker CRUD: add (long-press radial + plus), move (drag), delete, open details
+3) Status flows + rules per element type (seed)
+4) Dashboard Problems queries (status != completed, deviationFlag, missing photo/test, issues)
+5) Planned vs Actual with deviation reason (min 5 chars)
+Sync comes AFTER these.

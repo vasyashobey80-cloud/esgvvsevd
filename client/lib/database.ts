@@ -14,15 +14,35 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
 
+    CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      address TEXT,
+      client_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS plans (
       id TEXT PRIMARY KEY NOT NULL,
+      project_id TEXT,
       name TEXT NOT NULL,
       floor_name TEXT NOT NULL,
       revision INTEGER NOT NULL DEFAULT 1,
       page_count INTEGER NOT NULL DEFAULT 1,
       pdf_uri TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS element_types (
+      code TEXT PRIMARY KEY NOT NULL,
+      system_code TEXT NOT NULL,
+      name_key TEXT NOT NULL,
+      status_flow TEXT NOT NULL,
+      icon_name TEXT NOT NULL,
+      rules TEXT NOT NULL DEFAULT '{}'
     );
 
     CREATE TABLE IF NOT EXISTS markers (
@@ -31,6 +51,7 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
       element_type_code TEXT NOT NULL,
       x REAL NOT NULL,
       y REAL NOT NULL,
+      page_index INTEGER NOT NULL DEFAULT 0,
       status_code TEXT NOT NULL DEFAULT 'planned',
       code_human TEXT NOT NULL,
       assigned_to_user_id TEXT,
@@ -73,8 +94,10 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
       synced_at TEXT
     );
 
+    CREATE INDEX IF NOT EXISTS idx_plans_project_id ON plans(project_id);
     CREATE INDEX IF NOT EXISTS idx_markers_plan_id ON markers(plan_id);
     CREATE INDEX IF NOT EXISTS idx_markers_status ON markers(status_code);
+    CREATE INDEX IF NOT EXISTS idx_markers_page_index ON markers(page_index);
     CREATE INDEX IF NOT EXISTS idx_marker_photos_marker_id ON marker_photos(marker_id);
     CREATE INDEX IF NOT EXISTS idx_problems_marker_id ON problems(marker_id);
     CREATE INDEX IF NOT EXISTS idx_problems_resolved ON problems(resolved_at);

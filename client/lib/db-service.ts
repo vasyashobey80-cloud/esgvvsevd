@@ -1,5 +1,5 @@
 import { getDatabase } from "./database";
-import type { PlanSheet, Marker, Problem } from "./data";
+import type { PlanSheet, Marker, Problem, Project } from "./data";
 
 export interface MarkerPhoto {
   id: string;
@@ -146,14 +146,20 @@ export const plansService = {
 };
 
 export const markersService = {
-  async getByPlanId(planId: string): Promise<Marker[]> {
+  async getByPlanId(planId: string, pageIndex?: number): Promise<Marker[]> {
     const db = await getDatabase();
+    const query = pageIndex !== undefined
+      ? "SELECT * FROM markers WHERE plan_id = ? AND page_index = ? ORDER BY created_at DESC"
+      : "SELECT * FROM markers WHERE plan_id = ? ORDER BY created_at DESC";
+    const params = pageIndex !== undefined ? [planId, pageIndex] : [planId];
+    
     const rows = await db.getAllAsync<{
       id: string;
       plan_id: string;
       element_type_code: string;
       x: number;
       y: number;
+      page_index: number;
       status_code: string;
       code_human: string;
       assigned_to_user_id: string | null;
@@ -162,7 +168,7 @@ export const markersService = {
       notes: string | null;
       created_at: string;
       updated_at: string;
-    }>("SELECT * FROM markers WHERE plan_id = ? ORDER BY created_at DESC", [planId]);
+    }>(query, params);
     
     return rows.map((row) => ({
       id: row.id,
@@ -170,6 +176,7 @@ export const markersService = {
       elementTypeCode: row.element_type_code,
       x: row.x,
       y: row.y,
+      pageIndex: row.page_index,
       statusCode: row.status_code,
       codeHuman: row.code_human,
       assignedToUserId: row.assigned_to_user_id || undefined,
@@ -189,6 +196,7 @@ export const markersService = {
       element_type_code: string;
       x: number;
       y: number;
+      page_index: number;
       status_code: string;
       code_human: string;
       assigned_to_user_id: string | null;
@@ -207,6 +215,7 @@ export const markersService = {
       elementTypeCode: row.element_type_code,
       x: row.x,
       y: row.y,
+      pageIndex: row.page_index,
       statusCode: row.status_code,
       codeHuman: row.code_human,
       assignedToUserId: row.assigned_to_user_id || undefined,
@@ -224,20 +233,21 @@ export const markersService = {
     const timestamp = now();
     
     await db.runAsync(
-      `INSERT INTO markers (id, plan_id, element_type_code, x, y, status_code, code_human, assigned_to_user_id, deviation_flag, deviation_note, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO markers (id, plan_id, element_type_code, x, y, page_index, status_code, code_human, assigned_to_user_id, deviation_flag, deviation_note, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         marker.planSheetId,
         marker.elementTypeCode,
         marker.x,
         marker.y,
+        marker.pageIndex,
         marker.statusCode,
         marker.codeHuman,
         marker.assignedToUserId || null,
         marker.deviationFlag ? 1 : 0,
         marker.deviationNote || null,
-        (marker as any).notes || null,
+        marker.notes || null,
         timestamp,
         timestamp,
       ]
@@ -268,6 +278,10 @@ export const markersService = {
       setClause.push("y = ?");
       values.push(updates.y);
     }
+    if (updates.pageIndex !== undefined) {
+      setClause.push("page_index = ?");
+      values.push(updates.pageIndex);
+    }
     if (updates.statusCode !== undefined) {
       setClause.push("status_code = ?");
       values.push(updates.statusCode);
@@ -288,9 +302,9 @@ export const markersService = {
       setClause.push("deviation_note = ?");
       values.push(updates.deviationNote || null);
     }
-    if ((updates as any).notes !== undefined) {
+    if (updates.notes !== undefined) {
       setClause.push("notes = ?");
-      values.push((updates as any).notes || null);
+      values.push(updates.notes || null);
     }
     
     values.push(id);
@@ -428,6 +442,15 @@ export const problemsService = {
   },
 };
 
+export interface ProblemItem {
+  markerId: string;
+  markerCode: string;
+  elementTypeCode: string;
+  floorName: string;
+  planId: string;
+  reason: Problem["reason"];
+}
+
 export const dashboardService = {
   async getTodayStats(): Promise<{
     markersCreated: number;
@@ -486,6 +509,95 @@ export const dashboardService = {
       reason: row.reason as Problem["reason"],
       createdAt: row.created_at,
     }));
+  },
+
+  async getMarkersWithProblems(): Promise<ProblemItem[]> {
+    const db = await getDatabase();
+    const problems: ProblemItem[] = [];
+
+    const notCompleted = await db.getAllAsync<{
+      id: string;
+      code_human: string;
+      element_type_code: string;
+      plan_id: string;
+    }>(
+      `SELECT m.id, m.code_human, m.element_type_code, m.plan_id
+       FROM markers m
+       INNER JOIN plans p ON m.plan_id = p.id
+       WHERE m.status_code != 'completed' AND m.status_code != 'issue'`
+    );
+
+    for (const row of notCompleted) {
+      const plan = await plansService.getById(row.plan_id);
+      problems.push({
+        markerId: row.id,
+        markerCode: row.code_human,
+        elementTypeCode: row.element_type_code,
+        floorName: plan?.floorName || "",
+        planId: row.plan_id,
+        reason: "not_completed",
+      });
+    }
+
+    const withDeviation = await db.getAllAsync<{
+      id: string;
+      code_human: string;
+      element_type_code: string;
+      plan_id: string;
+    }>(
+      `SELECT m.id, m.code_human, m.element_type_code, m.plan_id
+       FROM markers m
+       INNER JOIN plans p ON m.plan_id = p.id
+       WHERE m.deviation_flag = 1`
+    );
+
+    for (const row of withDeviation) {
+      if (!problems.find((p) => p.markerId === row.id && p.reason === "deviation")) {
+        const plan = await plansService.getById(row.plan_id);
+        problems.push({
+          markerId: row.id,
+          markerCode: row.code_human,
+          elementTypeCode: row.element_type_code,
+          floorName: plan?.floorName || "",
+          planId: row.plan_id,
+          reason: "deviation",
+        });
+      }
+    }
+
+    const missingPhoto = await db.getAllAsync<{
+      id: string;
+      code_human: string;
+      element_type_code: string;
+      plan_id: string;
+    }>(
+      `SELECT m.id, m.code_human, m.element_type_code, m.plan_id
+       FROM markers m
+       INNER JOIN plans p ON m.plan_id = p.id
+       WHERE m.status_code = 'completed'
+       AND m.id NOT IN (SELECT marker_id FROM marker_photos)`
+    );
+
+    for (const row of missingPhoto) {
+      if (!problems.find((p) => p.markerId === row.id && p.reason === "missing_photo")) {
+        const plan = await plansService.getById(row.plan_id);
+        problems.push({
+          markerId: row.id,
+          markerCode: row.code_human,
+          elementTypeCode: row.element_type_code,
+          floorName: plan?.floorName || "",
+          planId: row.plan_id,
+          reason: "missing_photo",
+        });
+      }
+    }
+
+    return problems;
+  },
+
+  async getProblemsByFilter(filter: Problem["reason"]): Promise<ProblemItem[]> {
+    const allProblems = await this.getMarkersWithProblems();
+    return allProblems.filter((p) => p.reason === filter);
   },
 };
 
