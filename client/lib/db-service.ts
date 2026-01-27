@@ -835,6 +835,164 @@ export const dashboardService = {
   },
 };
 
+// Team Members Types
+export interface TeamMember {
+  id: string;
+  projectId: string;
+  email: string;
+  name: string;
+  role: "OWNER_ADMIN" | "FOREMAN" | "WORKER" | "VIEWER";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const teamMembersService = {
+  async getAll(projectId: string): Promise<TeamMember[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<{
+      id: string;
+      project_id: string;
+      email: string;
+      name: string;
+      role: string;
+      created_at: string;
+      updated_at: string;
+    }>(
+      "SELECT * FROM team_members WHERE project_id = ? ORDER BY created_at ASC",
+      [projectId]
+    );
+    
+    return rows.map((row) => ({
+      id: row.id,
+      projectId: row.project_id,
+      email: row.email,
+      name: row.name,
+      role: row.role as TeamMember["role"],
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
+  },
+
+  async getById(id: string): Promise<TeamMember | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{
+      id: string;
+      project_id: string;
+      email: string;
+      name: string;
+      role: string;
+      created_at: string;
+      updated_at: string;
+    }>("SELECT * FROM team_members WHERE id = ?", [id]);
+    
+    if (!row) return null;
+    
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      email: row.email,
+      name: row.name,
+      role: row.role as TeamMember["role"],
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  },
+
+  async getByEmail(projectId: string, email: string): Promise<TeamMember | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<{
+      id: string;
+      project_id: string;
+      email: string;
+      name: string;
+      role: string;
+      created_at: string;
+      updated_at: string;
+    }>(
+      "SELECT * FROM team_members WHERE project_id = ? AND email = ?",
+      [projectId, email.toLowerCase()]
+    );
+    
+    if (!row) return null;
+    
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      email: row.email,
+      name: row.name,
+      role: row.role as TeamMember["role"],
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  },
+
+  async create(data: {
+    projectId: string;
+    email: string;
+    name: string;
+    role: TeamMember["role"];
+  }): Promise<TeamMember> {
+    const db = await getDatabase();
+    const id = generateId();
+    const timestamp = now();
+    
+    await db.runAsync(
+      `INSERT INTO team_members (id, project_id, email, name, role, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, data.projectId, data.email.toLowerCase(), data.name, data.role, timestamp, timestamp]
+    );
+    
+    return {
+      id,
+      projectId: data.projectId,
+      email: data.email.toLowerCase(),
+      name: data.name,
+      role: data.role,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+  },
+
+  async update(id: string, data: {
+    name?: string;
+    role?: TeamMember["role"];
+  }): Promise<void> {
+    const db = await getDatabase();
+    const updates: string[] = [];
+    const values: (string)[] = [];
+    
+    if (data.name !== undefined) {
+      updates.push("name = ?");
+      values.push(data.name);
+    }
+    if (data.role !== undefined) {
+      updates.push("role = ?");
+      values.push(data.role);
+    }
+    
+    if (updates.length === 0) return;
+    
+    updates.push("updated_at = ?");
+    values.push(now());
+    values.push(id);
+    
+    await db.runAsync(
+      `UPDATE team_members SET ${updates.join(", ")} WHERE id = ?`,
+      values
+    );
+  },
+
+  async delete(id: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("DELETE FROM team_members WHERE id = ?", [id]);
+  },
+
+  async deleteByProject(projectId: string): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync("DELETE FROM team_members WHERE project_id = ?", [projectId]);
+  },
+};
+
 const addLocalEvent = async (
   entityType: LocalEvent["entityType"],
   entityId: string,

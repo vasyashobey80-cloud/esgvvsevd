@@ -96,8 +96,21 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
       synced_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS team_members (
+      id TEXT PRIMARY KEY NOT NULL,
+      project_id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'WORKER',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_plans_project_id ON plans(project_id);
     CREATE INDEX IF NOT EXISTS idx_markers_plan_id ON markers(plan_id);
+    CREATE INDEX IF NOT EXISTS idx_team_members_project_id ON team_members(project_id);
+    CREATE INDEX IF NOT EXISTS idx_team_members_email ON team_members(email);
   `);
 
   // Migration: Add description column to projects table if it doesn't exist
