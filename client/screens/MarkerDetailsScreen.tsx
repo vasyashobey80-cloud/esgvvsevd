@@ -312,7 +312,10 @@ export default function MarkerDetailsScreen() {
                         : theme.border,
                     },
                   ]}
-                  onPress={() => setDeviationNote(t(`deviation.${reason.key}`))}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setDeviationNote(t(`deviation.${reason.key}`));
+                  }}
                 >
                   <Feather
                     name={reason.icon as any}
@@ -505,12 +508,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
-    minWidth: 100,
-    maxWidth: "48%",
+    minWidth: 140,
+    flex: 1,
   },
   quickReasonText: {
     fontSize: 12,
