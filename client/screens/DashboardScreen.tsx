@@ -18,6 +18,13 @@ import { Spacing, Colors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { dashboardService, plansService, type ProblemItem } from "@/lib/db-service";
+
+interface WorkSummary {
+  inProgress: number;
+  needsTesting: number;
+  problems: number;
+  completed: number;
+}
 import type { Problem } from "@/lib/data";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -30,15 +37,25 @@ export default function DashboardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [problems, setProblems] = useState<ProblemItem[]>([]);
+  const [workSummary, setWorkSummary] = useState<WorkSummary>({
+    inProgress: 0,
+    needsTesting: 0,
+    problems: 0,
+    completed: 0,
+  });
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     try {
-      const data = await dashboardService.getMarkersWithProblems();
-      setProblems(data);
+      const [problemsData, summaryData] = await Promise.all([
+        dashboardService.getMarkersWithProblems(),
+        dashboardService.getWorkSummary(),
+      ]);
+      setProblems(problemsData);
+      setWorkSummary(summaryData);
     } catch (error) {
-      console.error("Failed to load problems:", error);
+      console.error("Failed to load dashboard data:", error);
     } finally {
       setIsLoading(false);
     }
@@ -140,7 +157,33 @@ export default function DashboardScreen() {
       }
     >
       <WebWarningBanner />
-      <Animated.View entering={FadeInDown.delay(100).duration(400)}>
+      <Animated.View entering={FadeInDown.delay(50).duration(400)}>
+        <SectionHeader title={t("dashboard.today")} />
+        <View style={[styles.todayCard, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={styles.todayRow}>
+            <View style={[styles.todayStat, { borderRightWidth: 1, borderRightColor: theme.border }]}>
+              <ThemedText style={[styles.todayNumber, { color: Colors.light.accent }]}>
+                {workSummary.inProgress}
+              </ThemedText>
+              <ThemedText style={styles.todayLabel}>{t("dashboard.inProgress")}</ThemedText>
+            </View>
+            <View style={[styles.todayStat, { borderRightWidth: 1, borderRightColor: theme.border }]}>
+              <ThemedText style={[styles.todayNumber, { color: Colors.light.link }]}>
+                {workSummary.needsTesting}
+              </ThemedText>
+              <ThemedText style={styles.todayLabel}>{t("dashboard.needsTesting")}</ThemedText>
+            </View>
+            <View style={styles.todayStat}>
+              <ThemedText style={[styles.todayNumber, { color: workSummary.problems > 0 ? Colors.light.error : Colors.light.success }]}>
+                {workSummary.problems}
+              </ThemedText>
+              <ThemedText style={styles.todayLabel}>{t("dashboard.problemsCount")}</ThemedText>
+            </View>
+          </View>
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(150).duration(400)}>
         <SectionHeader title={t("dashboard.quickActions")} />
         <View style={styles.quickActionsGrid}>
           <QuickActionButton
@@ -170,7 +213,7 @@ export default function DashboardScreen() {
         </View>
       </Animated.View>
 
-      <Animated.View entering={FadeInDown.delay(200).duration(400)}>
+      <Animated.View entering={FadeInDown.delay(250).duration(400)}>
         <SectionHeader
           title={t("dashboard.problems")}
           count={problems.length}
@@ -220,6 +263,29 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  todayCard: {
+    borderRadius: 16,
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
+  },
+  todayRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+  },
+  todayStat: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
+  },
+  todayNumber: {
+    fontSize: 28,
+    fontWeight: "700",
+  },
+  todayLabel: {
+    fontSize: 12,
+    marginTop: 4,
+    opacity: 0.7,
   },
   quickActionsGrid: {
     flexDirection: "row",

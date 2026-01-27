@@ -494,6 +494,38 @@ export const dashboardService = {
     };
   },
 
+  async getWorkSummary(): Promise<{
+    inProgress: number;
+    needsTesting: number;
+    problems: number;
+    completed: number;
+  }> {
+    const db = await getDatabase();
+    
+    const inProgress = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM markers WHERE status_code NOT IN ('planned', 'completed', 'tested', 'issue')"
+    );
+    
+    const needsTesting = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM markers WHERE status_code IN ('installed', 'connected', 'configured', 'mounted', 'powered')"
+    );
+    
+    const problems = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM markers WHERE status_code = 'issue' OR deviation_flag = 1"
+    );
+    
+    const completed = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM markers WHERE status_code = 'completed'"
+    );
+    
+    return {
+      inProgress: inProgress?.count || 0,
+      needsTesting: needsTesting?.count || 0,
+      problems: problems?.count || 0,
+      completed: completed?.count || 0,
+    };
+  },
+
   async getUnresolvedProblemsCount(): Promise<number> {
     const db = await getDatabase();
     const result = await db.getFirstAsync<{ count: number }>(
