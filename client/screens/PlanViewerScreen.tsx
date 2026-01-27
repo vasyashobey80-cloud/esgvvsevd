@@ -44,11 +44,11 @@ export default function PlanViewerScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
 
-  const { planId } = route.params;
+  const { planId, highlightMarkerId } = route.params;
   const [plan, setPlan] = useState<PlanSheet | null>(null);
   const [markers, setMarkers] = useState<Marker[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>();
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(highlightMarkerId);
   const [isEditMode, setIsEditMode] = useState(false);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [radialMenuVisible, setRadialMenuVisible] = useState(false);
@@ -78,6 +78,14 @@ export default function PlanViewerScreen() {
       ]);
       setPlan(planData);
       setMarkers(markersData);
+      
+      if (highlightMarkerId) {
+        const highlightedMarker = markersData.find((m) => m.id === highlightMarkerId);
+        if (highlightedMarker) {
+          setCurrentPageIndex(highlightedMarker.pageIndex);
+          setSelectedMarkerId(highlightMarkerId);
+        }
+      }
     } catch (error) {
       console.error("Failed to load plan data:", error);
     } finally {

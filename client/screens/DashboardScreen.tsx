@@ -3,6 +3,8 @@ import { StyleSheet, View, ScrollView, RefreshControl, Image } from "react-nativ
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -14,8 +16,9 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing, Colors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { getProblems } from "@/lib/storage";
+import { dashboardService, type ProblemItem } from "@/lib/db-service";
 import type { Problem } from "@/lib/data";
+import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
@@ -23,16 +26,18 @@ export default function DashboardScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { language } = useLanguage();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  const [problems, setProblems] = useState<Problem[]>([]);
+  const [problems, setProblems] = useState<ProblemItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     try {
-      const data = await getProblems();
+      const data = await dashboardService.getMarkersWithProblems();
       setProblems(data);
-    } catch {
+    } catch (error) {
+      console.error("Failed to load problems:", error);
     } finally {
       setIsLoading(false);
     }
@@ -47,6 +52,22 @@ export default function DashboardScreen() {
     await loadData();
     setRefreshing(false);
   }, [loadData]);
+
+  const handleProblemPress = useCallback(
+    (problem: ProblemItem) => {
+      navigation.navigate("Main", {
+        screen: "PlansTab",
+        params: {
+          screen: "PlanViewer",
+          params: {
+            planId: problem.planId,
+            highlightMarkerId: problem.markerId,
+          },
+        },
+      } as any);
+    },
+    [navigation]
+  );
 
   return (
     <ScrollView
@@ -93,8 +114,12 @@ export default function DashboardScreen() {
           count={problems.length}
         />
         {problems.length > 0 ? (
-          problems.map((problem) => (
-            <ProblemCard key={problem.id} problem={problem} />
+          problems.map((problem, index) => (
+            <ProblemCard
+              key={`${problem.markerId}-${problem.reason}-${index}`}
+              problem={problem}
+              onPress={() => handleProblemPress(problem)}
+            />
           ))
         ) : (
           <View

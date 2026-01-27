@@ -15,9 +15,10 @@ import { Spacing, BorderRadius, Colors, SystemColors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import type { Problem, SystemCode } from "@/lib/data";
 import { getElementType } from "@/lib/data";
+import type { ProblemItem } from "@/lib/db-service";
 
 interface ProblemCardProps {
-  problem: Problem;
+  problem: Problem | ProblemItem;
   onPress?: () => void;
 }
 

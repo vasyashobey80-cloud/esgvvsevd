@@ -10,7 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export type PlansStackParamList = {
   Plans: undefined;
-  PlanViewer: { planId: string };
+  PlanViewer: { planId: string; highlightMarkerId?: string };
   MarkerDetails: { markerId: string; planId: string };
   AddMarker: { planId: string; x: number; y: number; pageIndex: number };
 };
