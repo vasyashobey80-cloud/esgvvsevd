@@ -81,7 +81,7 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      color: ${Colors.light.statusError};
+      color: ${Colors.light.error};
       font-family: system-ui, -apple-system, sans-serif;
       text-align: center;
       padding: 20px;
@@ -143,8 +143,8 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
       } catch (err) {
         loadingEl.style.display = 'none';
         errorEl.style.display = 'block';
-        errorEl.textContent = 'Failed to load PDF: ' + err.message;
-        sendMessage('error', { message: err.message });
+        errorEl.textContent = 'Failed to load PDF: ' + (err.message || err);
+        sendMessage('error', { message: err.message || String(err) });
       }
     }
     
@@ -180,7 +180,7 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
   if (error) {
     return (
       <View style={[styles.container, styles.center, { backgroundColor: theme.backgroundDefault }]}>
-        <ThemedText style={[styles.errorText, { color: Colors.light.statusError }]}>
+        <ThemedText style={[styles.errorText, { color: Colors.light.error }]}>
           Failed to load PDF
         </ThemedText>
         <ThemedText style={{ color: theme.textSecondary }}>{error}</ThemedText>

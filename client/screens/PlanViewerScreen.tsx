@@ -27,11 +27,12 @@ import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { MarkerOverlay } from "@/components/MarkerOverlay";
 import { RadialMenu } from "@/components/RadialMenu";
+import { PdfViewer } from "@/components/PdfViewer";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { markersService, plansService } from "@/lib/db-service";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import type { Marker, PlanSheet, SystemCode } from "@/lib/data";
 import { getElementType } from "@/lib/data";
 import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
@@ -327,24 +328,24 @@ export default function PlanViewerScreen() {
                   },
                 ]}
               >
-                {plan.pdfUri ? (
+                {plan.pdfUri && isFeatureEnabled("PDF_VIEWER_ENABLED") ? (
+                  <PdfViewer
+                    uri={plan.pdfUri}
+                    initialPage={currentPageIndex}
+                    onPageChange={(page) => setCurrentPageIndex(page)}
+                    onTap={(x, y) => handleEmptyPress(x, y)}
+                  />
+                ) : (
                   <View style={styles.pdfPlaceholder}>
-                    <Feather name="file-text" size={48} color={theme.textTertiary} />
+                    <Feather name="file-text" size={64} color={theme.textTertiary} />
                     <ThemedText style={[styles.pdfText, { color: theme.textSecondary }]}>
                       {plan.name}
                     </ThemedText>
                     <ThemedText style={{ color: theme.textTertiary }}>
                       {plan.floorName} - Rev {plan.revision}
                     </ThemedText>
-                  </View>
-                ) : (
-                  <View style={styles.pdfPlaceholder}>
-                    <Feather name="image" size={64} color={theme.textTertiary} />
-                    <ThemedText style={[styles.pdfText, { color: theme.textSecondary }]}>
-                      {plan.name}
-                    </ThemedText>
-                    <ThemedText style={{ color: theme.textTertiary }}>
-                      Tap to add markers
+                    <ThemedText style={{ color: theme.textTertiary, marginTop: 8 }}>
+                      {t("plan.tapToAddMarkers")}
                     </ThemedText>
                   </View>
                 )}
