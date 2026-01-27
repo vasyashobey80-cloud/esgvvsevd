@@ -161,12 +161,11 @@ export default function DashboardScreen() {
               </View>
             ) : (
               <View style={styles.problemsList}>
-                {problems.slice(0, 5).map((problem, index) => (
+                {problems.slice(0, 5).map((problem) => (
                   <ProblemCard
                     key={`${problem.markerId}-${problem.reason}`}
                     problem={problem}
                     onPress={() => handleProblemPress(problem)}
-                    index={index}
                   />
                 ))}
               </View>
