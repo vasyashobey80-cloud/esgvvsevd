@@ -98,6 +98,18 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
 
     CREATE INDEX IF NOT EXISTS idx_plans_project_id ON plans(project_id);
     CREATE INDEX IF NOT EXISTS idx_markers_plan_id ON markers(plan_id);
+  `);
+
+  // Migration: Add description column to projects table if it doesn't exist
+  try {
+    await database.execAsync(`
+      ALTER TABLE projects ADD COLUMN description TEXT;
+    `);
+  } catch (e) {
+    // Column already exists, ignore error
+  }
+
+  await database.execAsync(`
     CREATE INDEX IF NOT EXISTS idx_markers_status ON markers(status_code);
     CREATE INDEX IF NOT EXISTS idx_markers_page_index ON markers(page_index);
     CREATE INDEX IF NOT EXISTS idx_marker_photos_marker_id ON marker_photos(marker_id);
