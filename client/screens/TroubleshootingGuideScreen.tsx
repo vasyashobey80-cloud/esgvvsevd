@@ -123,7 +123,7 @@ export default function TroubleshootingGuideScreen() {
               <View style={styles.safetyHeader}>
                 <Feather name="alert-triangle" size={20} color={Colors.light.warning} />
                 <ThemedText style={[styles.safetyTitle, { color: Colors.light.warning }]}>
-                  {t("diagnostic.safety")}
+                  {t("diagnostic.safetyNotes")}
                 </ThemedText>
               </View>
               {guide.safetyNotes.map((note, index) => (

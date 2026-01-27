@@ -243,7 +243,7 @@ const en = {
     estimatedTime: "Estimated time",
     minutes: "min",
     tools: "Required tools",
-    safety: "Safety notes",
+    safetyNotes: "Safety notes",
     severity: "Severity",
     severityLow: "Low",
     severityMedium: "Medium",
