@@ -123,6 +123,8 @@ const en = {
   plan: {
     viewer: "Plan Viewer",
     markers: "markers",
+    copyHint: "Tap to place a copy",
+    selectToCopy: "Select a marker to copy",
   },
   plans: {
     title: "Plans",
@@ -314,6 +316,8 @@ const cs = {
   plan: {
     viewer: "Prohlížeč výkresu",
     markers: "bodů",
+    copyHint: "Klepněte pro umístění kopie",
+    selectToCopy: "Vyberte bod ke kopírování",
   },
   plans: {
     title: "Výkresy",
@@ -505,6 +509,8 @@ const uk = {
   plan: {
     viewer: "Перегляд плану",
     markers: "точок",
+    copyHint: "Натисніть, щоб розмістити копію",
+    selectToCopy: "Виберіть точку для копіювання",
   },
   plans: {
     title: "Плани",

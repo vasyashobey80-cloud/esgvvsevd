@@ -50,6 +50,7 @@ export default function PlanViewerScreen() {
   const [loading, setLoading] = useState(true);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(highlightMarkerId);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [isCopyMode, setIsCopyMode] = useState(false);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [radialMenuVisible, setRadialMenuVisible] = useState(false);
   const [radialMenuPosition, setRadialMenuPosition] = useState({ x: 0, y: 0 });
@@ -117,17 +118,48 @@ export default function PlanViewerScreen() {
     }
   }, []);
 
+  const handleCopyMarker = useCallback(
+    async (sourceMarkerId: string, x: number, y: number) => {
+      const sourceMarker = markers.find((m) => m.id === sourceMarkerId);
+      if (!sourceMarker) return;
+
+      try {
+        const newMarker = await markersService.create({
+          planSheetId: planId,
+          elementTypeCode: sourceMarker.elementTypeCode,
+          x,
+          y,
+          pageIndex: currentPageIndex,
+          statusCode: "planned",
+          codeHuman: undefined,
+          assignedToUserId: undefined,
+          deviationFlag: false,
+          deviationNote: undefined,
+          notes: undefined,
+        });
+        
+        setMarkers((prev) => [...prev, newMarker]);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (error) {
+        console.error("Failed to copy marker:", error);
+      }
+    },
+    [markers, planId, currentPageIndex]
+  );
+
   const handleEmptyPress = useCallback(
     (x: number, y: number) => {
       if (isEditMode) {
         setIsEditMode(false);
         setSelectedMarkerId(undefined);
+      } else if (isCopyMode && selectedMarkerId) {
+        handleCopyMarker(selectedMarkerId, x, y);
       } else {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         navigation.navigate("AddMarker", { planId, x, y, pageIndex: currentPageIndex });
       }
     },
-    [isEditMode, navigation, planId, currentPageIndex]
+    [isEditMode, isCopyMode, selectedMarkerId, handleCopyMarker, navigation, planId, currentPageIndex]
   );
 
   const handleEmptyLongPress = useCallback(
@@ -164,6 +196,17 @@ export default function PlanViewerScreen() {
     setIsEditMode((prev) => !prev);
     if (isEditMode) {
       setSelectedMarkerId(undefined);
+    }
+    if (isCopyMode) {
+      setIsCopyMode(false);
+    }
+  }, [isEditMode, isCopyMode]);
+
+  const toggleCopyMode = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsCopyMode((prev) => !prev);
+    if (isEditMode) {
+      setIsEditMode(false);
     }
   }, [isEditMode]);
 
@@ -302,11 +345,30 @@ export default function PlanViewerScreen() {
               />
             </Pressable>
             <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
+            <Pressable
+              style={[styles.toolbarButton, isCopyMode && styles.toolbarButtonActive]}
+              onPress={toggleCopyMode}
+            >
+              <Feather
+                name="copy"
+                size={22}
+                color={isCopyMode ? Colors.light.accent : theme.textSecondary}
+              />
+            </Pressable>
+            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
             <ThemedText style={[styles.markerCount, { color: theme.textSecondary }]}>
               {markers.length} {t("plan.markers")}
             </ThemedText>
           </View>
         </View>
+
+        {isCopyMode && (
+          <View style={[styles.copyHint, { backgroundColor: theme.backgroundDefault, bottom: insets.bottom + Spacing.lg + 56 }]}>
+            <ThemedText style={{ color: theme.textSecondary, fontSize: 12 }}>
+              {selectedMarkerId ? t("plan.copyHint") : t("plan.selectToCopy")}
+            </ThemedText>
+          </View>
+        )}
 
         <RadialMenu
           visible={radialMenuVisible}
@@ -381,5 +443,17 @@ const styles = StyleSheet.create({
   },
   markerCount: {
     fontSize: 14,
+  },
+  copyHint: {
+    position: "absolute",
+    alignSelf: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
 });
