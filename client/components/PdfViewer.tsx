@@ -7,12 +7,14 @@ import { Colors } from "@/constants/theme";
 
 interface PdfViewerProps {
   uri: string;
-  onLoad?: () => void;
+  initialPage?: number;
+  onLoad?: (totalPages: number) => void;
   onError?: (error: string) => void;
   onPageChange?: (page: number, totalPages: number) => void;
+  onTap?: (x: number, y: number) => void;
 }
 
-export function PdfViewer({ uri, onLoad, onError, onPageChange }: PdfViewerProps) {
+export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange, onTap }: PdfViewerProps) {
   const { theme } = useTheme();
   const webViewRef = useRef<WebView>(null);
   const [loading, setLoading] = useState(true);
@@ -24,17 +26,19 @@ export function PdfViewer({ uri, onLoad, onError, onPageChange }: PdfViewerProps
         const message = JSON.parse(event.nativeEvent.data);
         if (message.type === "loaded") {
           setLoading(false);
-          onLoad?.();
+          onLoad?.(message.totalPages);
         } else if (message.type === "error") {
           setLoading(false);
           setError(message.message);
           onError?.(message.message);
         } else if (message.type === "pagechange") {
           onPageChange?.(message.page, message.totalPages);
+        } else if (message.type === "tap") {
+          onTap?.(message.x, message.y);
         }
       } catch {}
     },
-    [onLoad, onError, onPageChange]
+    [onLoad, onError, onPageChange, onTap]
   );
 
   const pdfViewerHtml = `
@@ -145,6 +149,29 @@ export function PdfViewer({ uri, onLoad, onError, onPageChange }: PdfViewerProps
     }
     
     loadPdf('${uri}');
+    
+    let tapStartX = 0, tapStartY = 0, tapStartTime = 0;
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        tapStartX = e.touches[0].clientX;
+        tapStartY = e.touches[0].clientY;
+        tapStartTime = Date.now();
+      }
+    });
+    container.addEventListener('touchend', (e) => {
+      const elapsed = Date.now() - tapStartTime;
+      if (elapsed < 300 && e.changedTouches.length === 1) {
+        const touch = e.changedTouches[0];
+        const dx = Math.abs(touch.clientX - tapStartX);
+        const dy = Math.abs(touch.clientY - tapStartY);
+        if (dx < 10 && dy < 10) {
+          const rect = container.getBoundingClientRect();
+          const x = (touch.clientX - rect.left) / rect.width;
+          const y = (touch.clientY - rect.top) / rect.height;
+          sendMessage('tap', { x: x, y: y });
+        }
+      }
+    });
   </script>
 </body>
 </html>

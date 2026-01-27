@@ -12,7 +12,7 @@ export type PlansStackParamList = {
   Plans: undefined;
   PlanViewer: { planId: string };
   MarkerDetails: { markerId: string; planId: string };
-  AddMarker: { planId: string; x: number; y: number };
+  AddMarker: { planId: string; x: number; y: number; pageIndex: number };
 };
 
 const Stack = createNativeStackNavigator<PlansStackParamList>();

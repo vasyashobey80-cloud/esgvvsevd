@@ -48,6 +48,7 @@ export default function PlanViewerScreen() {
   const [loading, setLoading] = useState(true);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>();
   const [isEditMode, setIsEditMode] = useState(false);
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -110,10 +111,10 @@ export default function PlanViewerScreen() {
         setSelectedMarkerId(undefined);
       } else {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        navigation.navigate("AddMarker", { planId, x, y });
+        navigation.navigate("AddMarker", { planId, x, y, pageIndex: currentPageIndex });
       }
     },
-    [isEditMode, navigation, planId]
+    [isEditMode, navigation, planId, currentPageIndex]
   );
 
   const toggleEditMode = useCallback(() => {

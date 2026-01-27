@@ -127,8 +127,20 @@ export default function MarkerDetailsScreen() {
     }
   }, [marker, markerId]);
 
+  const MIN_DEVIATION_NOTE_LENGTH = 5;
+
   const handleSaveNotes = useCallback(async () => {
     if (!marker) return;
+    
+    if (marker.deviationFlag && deviationNote.trim().length < MIN_DEVIATION_NOTE_LENGTH) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      Alert.alert(
+        t("marker.deviationRequired"),
+        t("marker.deviationMinChars", { count: MIN_DEVIATION_NOTE_LENGTH })
+      );
+      return;
+    }
+    
     try {
       setSaving(true);
       await markersService.update(markerId, {

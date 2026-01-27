@@ -41,7 +41,7 @@ export default function AddMarkerScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
 
-  const { planId, x, y } = route.params;
+  const { planId, x, y, pageIndex } = route.params;
   const [selectedSystem, setSelectedSystem] = useState<SystemCode | null>(null);
   const [selectedElementType, setSelectedElementType] = useState<ElementType | null>(null);
   const [codeHuman, setCodeHuman] = useState("");
@@ -81,6 +81,7 @@ export default function AddMarkerScreen() {
         elementTypeCode: selectedElementType.code,
         x,
         y,
+        pageIndex,
         statusCode: "planned",
         codeHuman: codeHuman.trim(),
         deviationFlag: false,
