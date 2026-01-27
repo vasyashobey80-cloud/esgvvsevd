@@ -151,13 +151,20 @@ export default function PlansScreen() {
     }
   }, [activeProjectId, loadData]);
 
+  const handlePlanPress = useCallback(
+    (plan: PlanWithCount) => {
+      navigation.navigate("PlanViewer", { planId: plan.id });
+    },
+    [navigation]
+  );
+
   const renderItem = useCallback(
     ({ item, index }: { item: PlanWithCount; index: number }) => (
       <Animated.View entering={FadeInDown.delay(index * 50).duration(300)}>
-        <PlanCard plan={item} />
+        <PlanCard plan={item} onPress={() => handlePlanPress(item)} />
       </Animated.View>
     ),
-    []
+    [handlePlanPress]
   );
 
   const renderEmpty = useCallback(
