@@ -1,0 +1,71 @@
+# ElectroPlan
+
+## Overview
+
+ElectroPlan is a mobile-first field application for electricians that transforms PDF construction plans into interactive work maps. The app enables on-site electrical teams to overlay markers on plan sheets, track installation progress through status workflows, and work seamlessly offline on construction sites.
+
+The core value proposition is providing a professional-grade tool that competes with Fieldwire/PlanGrid but specializes in electrical systems (power + low-voltage) with electric-specific logic, status tracking, and deviation management.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Client Architecture (React Native / Expo)
+- **Framework**: Expo SDK 54 with React Native 0.81, targeting iOS, Android, and web
+- **Navigation**: React Navigation v7 with native stack navigators nested inside bottom tab navigator
+- **State Management**: React Query for server state, React Context for app-wide state (language preferences)
+- **Styling**: Custom theming system with light/dark mode support, consistent design tokens in `constants/theme.ts`
+- **Offline Storage**: AsyncStorage for local persistence of plans, markers, team data, and problems
+- **Animations**: React Native Reanimated for smooth UI interactions
+- **Internationalization**: i18n-js with support for English, Czech, and Ukrainian
+
+### Server Architecture (Express)
+- **Framework**: Express.js with TypeScript
+- **Database**: PostgreSQL with Drizzle ORM for schema definition and migrations
+- **API Pattern**: REST endpoints prefixed with `/api`
+- **Storage Layer**: Abstract `IStorage` interface with in-memory implementation (prepared for database integration)
+
+### Directory Structure
+- `client/` - React Native mobile app code
+  - `components/` - Reusable UI components
+  - `screens/` - Screen-level components
+  - `navigation/` - Stack and tab navigators
+  - `hooks/` - Custom React hooks
+  - `lib/` - Utilities (i18n, data types, storage, API client)
+  - `contexts/` - React Context providers
+  - `constants/` - Theme and design tokens
+- `server/` - Express backend
+- `shared/` - Shared schema definitions (Drizzle + Zod)
+- `migrations/` - Database migration files
+
+### Key Design Decisions
+
+**Offline-First Approach**: The app stores all critical data locally using AsyncStorage. This ensures electricians can work without internet on construction sites. Server sync will use an event-based push/pull pattern.
+
+**Language Switching**: The i18n system uses language-dependent keys on all navigators (RootStackNavigator, MainTabNavigator, and all stack navigators) to force complete re-renders when the language changes. This ensures tab bar labels, headers, and all UI text update immediately when users switch between English, Czech, and Ukrainian.
+
+**Electrical System Taxonomy**: Domain-specific system codes (POWER, LAN, WIFI, CCTV, ALARM, IPVD, AV, GEN) with associated colors, element types, and status workflows. This specialization differentiates from general-purpose construction apps.
+
+**Overlay-Based Plan Viewing**: PDF plans are not edited directly. Instead, the app stores an overlay layer of markers with coordinates and metadata, preserving the original plans while enabling rich interactivity.
+
+**Premium UX Focus**: Large touch targets, haptic feedback, smooth animations, and high contrast for outdoor visibility. The radial marker placement menu is designed as a signature interaction.
+
+## External Dependencies
+
+### Database
+- PostgreSQL via Drizzle ORM (schema in `shared/schema.ts`)
+- Connection configured through `DATABASE_URL` environment variable
+
+### Frontend Services
+- Expo managed workflow for builds and development
+- AsyncStorage for offline data persistence
+- Expo Haptics for tactile feedback
+- Expo Localization for device language detection
+
+### Development Environment
+- Metro bundler proxied through Replit domain for mobile development
+- Express server runs on port 5000 with CORS configured for Replit domains
+- TypeScript with strict mode enabled
+- ESLint with Expo config and Prettier for code quality

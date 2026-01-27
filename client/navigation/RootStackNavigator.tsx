@@ -1,33 +1,25 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
-import ModalScreen from "@/screens/ModalScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export type RootStackParamList = {
   Main: undefined;
-  Modal: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const screenOptions = useScreenOptions();
+  const { language } = useLanguage();
 
   return (
-    <Stack.Navigator screenOptions={screenOptions}>
+    <Stack.Navigator key={`root-stack-${language}`} screenOptions={screenOptions}>
       <Stack.Screen
         name="Main"
         component={MainTabNavigator}
         options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="Modal"
-        component={ModalScreen}
-        options={{
-          presentation: "modal",
-          headerTitle: "Modal",
-        }}
       />
     </Stack.Navigator>
   );
