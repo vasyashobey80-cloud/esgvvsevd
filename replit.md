@@ -55,8 +55,17 @@ Preferred communication style: Simple, everyday language.
 **Status Flow Rules**: Each element type (outlet, switch, sensor, etc.) has its own status workflow defined in `client/lib/data.ts`. Status transitions are validated by `client/lib/status-rules.ts` which checks requirements (e.g., photo needed for completion, prerequisite statuses). Status colors are standardized across the app.
 
 **Feature Flags**: The app uses a modular feature flag system (`client/lib/feature-flags.ts`) to toggle features:
-- `RADIAL_MENU_ENABLED`: Quick marker placement with system preselection (currently disabled, ready for activation)
+- `RADIAL_MENU_ENABLED`: Quick marker placement with system preselection (enabled by default)
 - `PDF_VIEWER_ENABLED`: PDF rendering using WebView + PDF.js
+
+**Copy Mode**: PlanViewerScreen includes a Copy Mode (toggle with copy icon in toolbar). When enabled and a marker is selected, tapping empty space creates a duplicate marker with the same element type at the new position. New markers start with "planned" status.
+
+**Planned/Actual View Toggle**: Markers track both planned coordinates (plannedX, plannedY) and actual coordinates (x, y). The toolbar includes an eye icon to toggle between viewing planned positions (original design layout) and actual positions (where markers were moved during installation). Edit mode is disabled when viewing planned positions.
+
+**Demo Data System**: Settings screen includes a Demo Data section with:
+- Load demo data button: Creates 3 sample plans with 14 markers of various systems and statuses
+- Reset all data button: Clears all plans, markers, photos, and problems from SQLite
+- Current data display: Shows count of plans and markers in the database
 
 **Multi-Page PDF Support**: Markers include a `pageIndex` field to track which page they belong to. The PlanViewerScreen supports page navigation for multi-page PDF plans.
 
