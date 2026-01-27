@@ -118,10 +118,13 @@ export default function PlanViewerScreen() {
   }, [navigation, planId]);
 
   const handleMarkerLongPress = useCallback((marker: Marker) => {
+    if (showPlanned) {
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setSelectedMarkerId(marker.id);
     setIsEditMode(true);
-  }, []);
+  }, [showPlanned]);
 
   const handleMarkerMove = useCallback(async (markerId: string, x: number, y: number) => {
     try {
@@ -167,6 +170,8 @@ export default function PlanViewerScreen() {
       if (isEditMode) {
         setIsEditMode(false);
         setSelectedMarkerId(undefined);
+      } else if (showPlanned) {
+        return;
       } else if (isCopyMode && selectedMarkerId) {
         handleCopyMarker(selectedMarkerId, x, y);
       } else {
@@ -174,11 +179,14 @@ export default function PlanViewerScreen() {
         navigation.navigate("AddMarker", { planId, x, y, pageIndex: currentPageIndex });
       }
     },
-    [isEditMode, isCopyMode, selectedMarkerId, handleCopyMarker, navigation, planId, currentPageIndex]
+    [isEditMode, isCopyMode, selectedMarkerId, handleCopyMarker, navigation, planId, currentPageIndex, showPlanned]
   );
 
   const handleEmptyLongPress = useCallback(
     (x: number, y: number, screenX: number, screenY: number) => {
+      if (showPlanned) {
+        return;
+      }
       if (isFeatureEnabled("RADIAL_MENU_ENABLED")) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
         setPendingMarkerPosition({ x, y });
@@ -186,7 +194,7 @@ export default function PlanViewerScreen() {
         setRadialMenuVisible(true);
       }
     },
-    []
+    [showPlanned]
   );
 
   const handleRadialMenuSelect = useCallback(
