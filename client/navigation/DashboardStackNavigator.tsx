@@ -1,9 +1,8 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import DashboardScreen from "@/screens/DashboardScreen";
-import { HeaderTitle } from "@/components/HeaderTitle";
+import { ProjectHeaderTitle } from "@/components/ProjectHeaderTitle";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
-import { t } from "@/lib/i18n";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export type DashboardStackParamList = {
@@ -22,7 +21,7 @@ export default function DashboardStackNavigator() {
         name="Dashboard"
         component={DashboardScreen}
         options={{
-          headerTitle: () => <HeaderTitle title={t("app.name")} />,
+          headerTitle: () => <ProjectHeaderTitle />,
         }}
       />
     </Stack.Navigator>

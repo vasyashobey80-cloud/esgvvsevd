@@ -32,6 +32,7 @@ export interface ElementType {
 
 export interface PlanSheet {
   id: string;
+  projectId?: string;
   name: string;
   floorName: string;
   revision: number;
@@ -64,7 +65,7 @@ export interface Project {
   id: string;
   name: string;
   address?: string;
-  clientName?: string;
+  description?: string;
   createdAt: string;
   updatedAt: string;
 }

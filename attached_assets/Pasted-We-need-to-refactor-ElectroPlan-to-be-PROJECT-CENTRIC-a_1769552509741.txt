@@ -1,0 +1,154 @@
+We need to refactor ElectroPlan to be PROJECT-CENTRIC and look premium.
+
+========================
+A) NAVIGATION REWORK
+========================
+Goal: Projects are the root. Bottom tabs appear ONLY after selecting a project.
+
+1) Create new root flow:
+- RootStack:
+  - ProjectsScreen (default)
+  - CreateProjectScreen (modal or screen)
+  - ProjectTabs (BottomTabs) – requires activeProjectId
+
+2) Persist active project:
+- In SQLite: projects table
+- In AsyncStorage: activeProjectId (settings only)
+- On app start:
+  - if activeProjectId exists AND project exists -> open ProjectTabs
+  - else -> open ProjectsScreen
+
+3) Inside ProjectTabs:
+Tabs (project context):
+- Overview
+- Plans
+- Library
+- Team
+- Settings (project settings + global section)
+All tab screens must query data ONLY for activeProjectId.
+
+4) Add "Switch Project" entry point:
+- In ProjectTabs header (top-left): project name + dropdown OR button "Projects"
+- Tap -> navigate back to ProjectsScreen (do not delete state)
+
+========================
+B) PROJECTS FEATURE
+========================
+1) SQLite:
+- Ensure projects table exists with fields:
+  - id (uuid/text)
+  - name (text)
+  - address (text nullable)
+  - description (text nullable)
+  - createdAt (int)
+Add indexes where needed.
+
+2) ProjectsScreen UI (premium cards):
+- List projects as large cards (NOT simple list rows)
+Each card shows:
+  - Name (title)
+  - Address (secondary)
+  - Badge: problems count (computed)
+  - Progress bar % (computed: completed vs total markers)
+Tap card:
+  - set activeProjectId
+  - navigate to ProjectTabs (Overview)
+
+3) CreateProjectScreen:
+- Fields: name (required), address (optional), description (optional)
+- Primary CTA: "Create project"
+- Validate name length >= 3
+- On create: insert into projects, set activeProjectId, go to ProjectTabs
+
+========================
+C) PLANS: ADD PLAN BUTTON (CRITICAL)
+========================
+User pain: currently there is no obvious button to add plans.
+
+Implement 2 entry points:
+
+1) PlansScreen empty state:
+- Primary button: "Upload first plan" (Add plan)
+- Secondary: "Load demo data" (if demo exists)
+
+2) PlansScreen FAB:
+- Floating Action Button "+"
+- On press: action sheet:
+  - Upload PDF plan
+  - Replace revision (if a plan selected, later)
+For Expo Go: implement upload via DocumentPicker + cache locally using expo-file-system.
+
+3) Plan storage:
+- PlanSheet must include projectId.
+- When upload:
+  - store metadata in SQLite: plan_sheets(projectId, name, floorName, revision, localFileUri, pageCount, createdAt)
+  - copy file to FileSystem.documentDirectory/projects/{projectId}/plans/{planId}.pdf
+
+4) Plans list:
+- show preview thumbnail (if possible) or generic PDF icon
+- show floorName + revision
+- tap -> open PlanViewer (with activeProjectId + planId)
+
+========================
+D) PREMIUM DESIGN PASS (MUST DO)
+========================
+Current UI feels "not premium". Fix by consistent spacing, typography, and hierarchy.
+
+1) Global design tokens:
+- Screen padding: 24
+- Card radius: 20–24
+- Card padding: 18–20
+- Section spacing: 28–32
+- Title sizes: bigger headings (e.g., 28 for screen title, 20 for section)
+- Use fewer borders, more subtle elevation or tonal separation.
+
+2) One hero per screen:
+- Projects: project cards are hero
+- Overview: Problems hero
+- Plans: Plan grid hero + FAB
+- Library: Systems sections hero
+Remove extra "tile" style quick actions clutter.
+
+3) Colors:
+- Orange ONLY for actions (buttons, FAB, active tab)
+- Status colors:
+  - green = ok
+  - yellow = attention
+  - red = problem
+- Reduce orange usage on icons that are not actions.
+
+4) Buttons:
+- Primary buttons: filled, strong contrast
+- Secondary: outline or subtle
+- Replace small square quick actions with a single premium "Primary CTA" where possible.
+
+========================
+E) OVERVIEW SCREEN (IN PROJECT CONTEXT)
+========================
+1) Overview must show:
+- Problems (computed SQL queries) as hero block
+- Today summary (auto) as secondary block
+- Remove excessive quick action tiles; keep only 1–2 if needed.
+
+2) Today auto summary:
+Compute from markers/rules:
+- counts by “needs installation / needs testing / issues”
+Show as 3 lines with numbers (premium).
+
+========================
+F) DATA CONSISTENCY CHECKS
+========================
+1) Ensure markers reference:
+- projectId (directly or via planSheetId -> planSheet.projectId)
+2) Ensure element_types reference:
+- global defaults OR per-project custom (projectId nullable)
+3) Ensure planned/actual coords are normalized 0..1 and pageIndex exists.
+
+========================
+G) ACCEPTANCE CRITERIA
+========================
+- User can create multiple projects and switch between them.
+- Bottom tabs only appear after selecting a project.
+- Plans screen has obvious Add Plan button (empty state + FAB).
+- UI looks premium: more spacing, clearer hierarchy, less clutter.
+- All queries are scoped to activeProjectId.

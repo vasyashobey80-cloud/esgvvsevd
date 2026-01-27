@@ -18,7 +18,7 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL,
       address TEXT,
-      client_name TEXT,
+      description TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
