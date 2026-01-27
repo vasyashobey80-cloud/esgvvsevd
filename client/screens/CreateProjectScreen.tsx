@@ -1,12 +1,9 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import {
   View,
   StyleSheet,
   TextInput,
   Pressable,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   ActivityIndicator,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -14,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
@@ -34,6 +32,9 @@ export default function CreateProjectScreen() {
   const [description, setDescription] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const addressRef = useRef<TextInput>(null);
+  const descriptionRef = useRef<TextInput>(null);
 
   const validate = useCallback((): boolean => {
     if (!name.trim()) {
@@ -78,115 +79,124 @@ export default function CreateProjectScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      <KeyboardAwareScrollViewCompat
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + Spacing["3xl"] },
+        ]}
+        keyboardShouldPersistTaps="handled"
       >
-        <ScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: insets.bottom + Spacing["2xl"] },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.form}>
-            <View style={styles.inputGroup}>
-              <ThemedText style={[styles.label, { color: theme.text }]}>
-                {t("project.name")} *
+        <View style={styles.form}>
+          <View style={styles.inputGroup}>
+            <ThemedText style={[styles.label, { color: theme.text }]}>
+              {t("project.name")} *
+            </ThemedText>
+            <TextInput
+              testID="input-project-name"
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.backgroundDefault,
+                  color: theme.text,
+                  borderColor: error ? Colors.light.error : theme.border,
+                },
+              ]}
+              value={name}
+              onChangeText={(text) => {
+                setName(text);
+                if (error) setError(null);
+              }}
+              placeholder={t("project.namePlaceholder")}
+              placeholderTextColor={theme.textTertiary}
+              autoCapitalize="words"
+              returnKeyType="next"
+              onSubmitEditing={() => addressRef.current?.focus()}
+              blurOnSubmit={false}
+            />
+            {error ? (
+              <ThemedText style={[styles.errorText, { color: Colors.light.error }]}>
+                {error}
               </ThemedText>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: theme.backgroundDefault,
-                    color: theme.text,
-                    borderColor: error ? Colors.light.error : theme.border,
-                  },
-                ]}
-                value={name}
-                onChangeText={(text) => {
-                  setName(text);
-                  if (error) setError(null);
-                }}
-                placeholder={t("project.namePlaceholder")}
-                placeholderTextColor={theme.textTertiary}
-                autoCapitalize="words"
-                autoFocus
-              />
-              {error ? (
-                <ThemedText style={[styles.errorText, { color: Colors.light.error }]}>
-                  {error}
-                </ThemedText>
-              ) : null}
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText style={[styles.label, { color: theme.text }]}>
-                {t("project.address")}
-              </ThemedText>
-              <TextInput
-                style={[
-                  styles.input,
-                  { backgroundColor: theme.backgroundDefault, color: theme.text, borderColor: theme.border },
-                ]}
-                value={address}
-                onChangeText={setAddress}
-                placeholder={t("project.addressPlaceholder")}
-                placeholderTextColor={theme.textTertiary}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText style={[styles.label, { color: theme.text }]}>
-                {t("project.description")}
-              </ThemedText>
-              <TextInput
-                style={[
-                  styles.textArea,
-                  { backgroundColor: theme.backgroundDefault, color: theme.text, borderColor: theme.border },
-                ]}
-                value={description}
-                onChangeText={setDescription}
-                placeholder={t("project.descriptionPlaceholder")}
-                placeholderTextColor={theme.textTertiary}
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
-              />
-            </View>
+            ) : null}
           </View>
 
-          <Pressable
-            style={[
-              styles.submitButton,
-              { backgroundColor: Colors.light.accent },
-              isCreating && styles.submitButtonDisabled,
-            ]}
-            onPress={handleCreate}
-            disabled={isCreating}
-          >
-            {isCreating ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <>
-                <Feather name="check" size={20} color="#FFFFFF" />
-                <ThemedText style={styles.submitButtonText}>
-                  {t("project.create")}
-                </ThemedText>
-              </>
-            )}
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <View style={styles.inputGroup}>
+            <ThemedText style={[styles.label, { color: theme.text }]}>
+              {t("project.address")}
+            </ThemedText>
+            <TextInput
+              ref={addressRef}
+              testID="input-project-address"
+              style={[
+                styles.input,
+                { backgroundColor: theme.backgroundDefault, color: theme.text, borderColor: theme.border },
+              ]}
+              value={address}
+              onChangeText={setAddress}
+              placeholder={t("project.addressPlaceholder")}
+              placeholderTextColor={theme.textTertiary}
+              returnKeyType="next"
+              onSubmitEditing={() => descriptionRef.current?.focus()}
+              blurOnSubmit={false}
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <ThemedText style={[styles.label, { color: theme.text }]}>
+              {t("project.description")}
+            </ThemedText>
+            <TextInput
+              ref={descriptionRef}
+              testID="input-project-description"
+              style={[
+                styles.textArea,
+                { backgroundColor: theme.backgroundDefault, color: theme.text, borderColor: theme.border },
+              ]}
+              value={description}
+              onChangeText={setDescription}
+              placeholder={t("project.descriptionPlaceholder")}
+              placeholderTextColor={theme.textTertiary}
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+              returnKeyType="done"
+            />
+          </View>
+        </View>
+
+        <Pressable
+          testID="button-create-project"
+          style={[
+            styles.submitButton,
+            { backgroundColor: Colors.light.accent },
+            isCreating && styles.submitButtonDisabled,
+          ]}
+          onPress={handleCreate}
+          disabled={isCreating}
+        >
+          {isCreating ? (
+            <>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <ThemedText style={styles.submitButtonText}>
+                {t("project.creating")}
+              </ThemedText>
+            </>
+          ) : (
+            <>
+              <Feather name="check" size={20} color="#FFFFFF" />
+              <ThemedText style={styles.submitButtonText}>
+                {t("project.create")}
+              </ThemedText>
+            </>
+          )}
+        </Pressable>
+      </KeyboardAwareScrollViewCompat>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-  },
-  flex: {
     flex: 1,
   },
   scrollContent: {
