@@ -26,11 +26,13 @@ import {
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { MarkerOverlay } from "@/components/MarkerOverlay";
+import { RadialMenu } from "@/components/RadialMenu";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { markersService, plansService } from "@/lib/db-service";
-import type { Marker, PlanSheet } from "@/lib/data";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import type { Marker, PlanSheet, SystemCode } from "@/lib/data";
 import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -49,6 +51,9 @@ export default function PlanViewerScreen() {
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>();
   const [isEditMode, setIsEditMode] = useState(false);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
+  const [radialMenuVisible, setRadialMenuVisible] = useState(false);
+  const [radialMenuPosition, setRadialMenuPosition] = useState({ x: 0, y: 0 });
+  const [pendingMarkerPosition, setPendingMarkerPosition] = useState({ x: 0, y: 0 });
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -116,6 +121,35 @@ export default function PlanViewerScreen() {
     },
     [isEditMode, navigation, planId, currentPageIndex]
   );
+
+  const handleEmptyLongPress = useCallback(
+    (x: number, y: number, screenX: number, screenY: number) => {
+      if (isFeatureEnabled("RADIAL_MENU_ENABLED")) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        setPendingMarkerPosition({ x, y });
+        setRadialMenuPosition({ x: screenX, y: screenY });
+        setRadialMenuVisible(true);
+      }
+    },
+    []
+  );
+
+  const handleRadialMenuSelect = useCallback(
+    (system: SystemCode) => {
+      setRadialMenuVisible(false);
+      navigation.navigate("AddMarker", {
+        planId,
+        x: pendingMarkerPosition.x,
+        y: pendingMarkerPosition.y,
+        pageIndex: currentPageIndex,
+      });
+    },
+    [navigation, planId, pendingMarkerPosition, currentPageIndex]
+  );
+
+  const handleRadialMenuClose = useCallback(() => {
+    setRadialMenuVisible(false);
+  }, []);
 
   const toggleEditMode = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -265,6 +299,14 @@ export default function PlanViewerScreen() {
             </ThemedText>
           </View>
         </View>
+
+        <RadialMenu
+          visible={radialMenuVisible}
+          centerX={radialMenuPosition.x}
+          centerY={radialMenuPosition.y}
+          onSelect={handleRadialMenuSelect}
+          onClose={handleRadialMenuClose}
+        />
       </ThemedView>
     </GestureHandlerRootView>
   );
