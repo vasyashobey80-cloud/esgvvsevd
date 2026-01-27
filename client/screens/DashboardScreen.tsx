@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { StyleSheet, View, ScrollView, RefreshControl, Image } from "react-native";
+import { StyleSheet, View, ScrollView, RefreshControl, Image, Alert } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +17,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing, Colors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dashboardService, type ProblemItem } from "@/lib/db-service";
+import { dashboardService, plansService, type ProblemItem } from "@/lib/db-service";
 import type { Problem } from "@/lib/data";
 import type { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -70,6 +70,62 @@ export default function DashboardScreen() {
     [navigation]
   );
 
+  const handleAddMarker = useCallback(() => {
+    navigation.navigate("Main", {
+      screen: "PlansTab",
+      params: {
+        screen: "Plans",
+      },
+    } as any);
+  }, [navigation]);
+
+  const handleAddIssue = useCallback(() => {
+    navigation.navigate("Main", {
+      screen: "PlansTab",
+      params: {
+        screen: "Plans",
+      },
+    } as any);
+  }, [navigation]);
+
+  const handleSearch = useCallback(() => {
+    navigation.navigate("Main", {
+      screen: "PlansTab",
+      params: {
+        screen: "Plans",
+      },
+    } as any);
+  }, [navigation]);
+
+  const handleLastPlan = useCallback(async () => {
+    try {
+      const plans = await plansService.getAll();
+      if (plans.length > 0) {
+        const lastPlan = plans.sort((a, b) => 
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        )[0];
+        navigation.navigate("Main", {
+          screen: "PlansTab",
+          params: {
+            screen: "PlanViewer",
+            params: {
+              planId: lastPlan.id,
+            },
+          },
+        } as any);
+      } else {
+        navigation.navigate("Main", {
+          screen: "PlansTab",
+          params: {
+            screen: "Plans",
+          },
+        } as any);
+      }
+    } catch (error) {
+      console.error("Failed to get last plan:", error);
+    }
+  }, [navigation]);
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -91,21 +147,25 @@ export default function DashboardScreen() {
             icon="plus-circle"
             label={t("action.addMarker")}
             color={Colors.light.accent}
+            onPress={handleAddMarker}
           />
           <QuickActionButton
             icon="alert-triangle"
             label={t("action.addIssue")}
             color={Colors.light.error}
+            onPress={handleAddIssue}
           />
           <QuickActionButton
             icon="search"
             label={t("action.search")}
             color={Colors.light.link}
+            onPress={handleSearch}
           />
           <QuickActionButton
             icon="file-text"
             label={t("action.lastPlan")}
             color="#2E86DE"
+            onPress={handleLastPlan}
           />
         </View>
       </Animated.View>
