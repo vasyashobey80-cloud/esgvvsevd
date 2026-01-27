@@ -13,7 +13,7 @@ import {
 import { scheduleOnRN } from "@/utils/worklets";
 import type { Marker } from "@/lib/data";
 import { getElementType, ELEMENT_TYPES } from "@/lib/data";
-import { Colors } from "@/constants/theme";
+import { Colors, SystemColors } from "@/constants/theme";
 
 interface MarkerOverlayProps {
   markers: Marker[];
@@ -28,6 +28,7 @@ interface MarkerOverlayProps {
   onMarkerMove?: (markerId: string, x: number, y: number) => void;
   onEmptyPress?: (x: number, y: number) => void;
   isEditMode?: boolean;
+  showPlanned?: boolean;
 }
 
 const MARKER_RADIUS = 14;
@@ -35,20 +36,9 @@ const SELECTED_MARKER_RADIUS = 18;
 
 const getSystemColor = (elementTypeCode: string): string => {
   const elementType = getElementType(elementTypeCode);
-  if (!elementType) return Colors.light.textSecondary;
+  if (!elementType) return "#6B7280";
 
-  const systemColors: Record<string, string> = {
-    POWER: Colors.light.systemPower,
-    LAN: Colors.light.systemLan,
-    WIFI: Colors.light.systemWifi,
-    CCTV: Colors.light.systemCctv,
-    ALARM: Colors.light.systemAlarm,
-    IPVD: Colors.light.systemIpvd,
-    AV: Colors.light.systemAv,
-    GEN: Colors.light.systemGen,
-  };
-
-  return systemColors[elementType.system] || Colors.light.textSecondary;
+  return SystemColors[elementType.system] || "#6B7280";
 };
 
 const getStatusOpacity = (statusCode: string): number => {
@@ -65,8 +55,8 @@ const getStatusOpacity = (statusCode: string): number => {
 };
 
 const getStatusStroke = (statusCode: string): string => {
-  if (statusCode === "issue") return Colors.light.statusError;
-  if (statusCode === "completed") return Colors.light.statusSuccess;
+  if (statusCode === "issue") return Colors.light.error;
+  if (statusCode === "completed") return Colors.light.success;
   return "transparent";
 };
 
@@ -81,7 +71,11 @@ interface MarkerDotProps {
   isEditMode?: boolean;
   containerWidth: number;
   containerHeight: number;
+  showPlanned?: boolean;
 }
+
+const PLANNED_INDICATOR_COLOR = "#3B82F6";
+const ACTUAL_INDICATOR_COLOR = "#F59E0B";
 
 function MarkerDot({
   marker,
@@ -94,6 +88,7 @@ function MarkerDot({
   isEditMode,
   containerWidth,
   containerHeight,
+  showPlanned,
 }: MarkerDotProps) {
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -175,6 +170,17 @@ function MarkerDot({
             stroke={strokeColor}
             strokeWidth={strokeColor === "transparent" ? 0 : 2}
           />
+          {showPlanned !== undefined ? (
+            <Circle
+              cx={radius}
+              cy={radius}
+              r={radius + 1}
+              fill="none"
+              stroke={showPlanned ? PLANNED_INDICATOR_COLOR : ACTUAL_INDICATOR_COLOR}
+              strokeWidth={2}
+              strokeDasharray={showPlanned ? "4,2" : undefined}
+            />
+          ) : null}
           {isSelected ? (
             <Circle
               cx={radius}
@@ -217,6 +223,7 @@ export function MarkerOverlay({
   onMarkerMove,
   onEmptyPress,
   isEditMode,
+  showPlanned,
 }: MarkerOverlayProps) {
   const handleBackgroundPress = useCallback(
     (event: { nativeEvent: { locationX: number; locationY: number } }) => {
@@ -260,6 +267,7 @@ export function MarkerOverlay({
             isEditMode={isEditMode}
             containerWidth={containerWidth * scale}
             containerHeight={containerHeight * scale}
+            showPlanned={showPlanned}
           />
         );
       })}
@@ -283,7 +291,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: Colors.light.statusWarning,
+    backgroundColor: Colors.light.warning,
     borderWidth: 2,
     borderColor: "white",
   },

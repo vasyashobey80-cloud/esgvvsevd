@@ -362,6 +362,7 @@ export default function PlanViewerScreen() {
                   onMarkerMove={handleMarkerMove}
                   onEmptyPress={handleEmptyPress}
                   isEditMode={isEditMode && !showPlanned}
+                  showPlanned={showPlanned}
                 />
               </View>
             </Animated.View>
