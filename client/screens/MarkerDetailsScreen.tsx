@@ -20,7 +20,7 @@ import { ThemedView } from "@/components/ThemedView";
 import { StatusChip } from "@/components/StatusChip";
 import { SectionHeader } from "@/components/SectionHeader";
 import { useTheme } from "@/hooks/useTheme";
-import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { Colors, Spacing, BorderRadius, SystemColors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { markersService, markerPhotosService, problemsService } from "@/lib/db-service";
 import type { MarkerPhoto } from "@/lib/db-service";
@@ -29,14 +29,14 @@ import type { Marker, SystemCode } from "@/lib/data";
 import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
 
 const SYSTEM_COLORS: Record<SystemCode, string> = {
-  POWER: Colors.light.systemPower,
-  LAN: Colors.light.systemLan,
-  WIFI: Colors.light.systemWifi,
-  CCTV: Colors.light.systemCctv,
-  ALARM: Colors.light.systemAlarm,
-  IPVD: Colors.light.systemIpvd,
-  AV: Colors.light.systemAv,
-  GEN: Colors.light.systemGen,
+  POWER: SystemColors.POWER,
+  LAN: SystemColors.LAN,
+  WIFI: SystemColors.WIFI,
+  CCTV: SystemColors.CCTV,
+  ALARM: SystemColors.ALARM,
+  IPVD: SystemColors.IPVD,
+  AV: SystemColors.AV,
+  GEN: SystemColors.GEN,
 };
 
 export default function MarkerDetailsScreen() {
@@ -251,9 +251,8 @@ export default function MarkerDetailsScreen() {
               onPress={() => handleStatusChange(status)}
             >
               <StatusChip
-                status={status}
-                isActive={marker.statusCode === status}
-                size="large"
+                statusCode={status}
+                size={marker.statusCode === status ? "large" : "medium"}
               />
             </Pressable>
           ))}
@@ -265,10 +264,10 @@ export default function MarkerDetailsScreen() {
             styles.deviationToggle,
             {
               backgroundColor: marker.deviationFlag
-                ? Colors.light.statusWarning + "20"
+                ? Colors.light.warning + "20"
                 : theme.backgroundDefault,
               borderColor: marker.deviationFlag
-                ? Colors.light.statusWarning
+                ? Colors.light.warning
                 : theme.border,
             },
           ]}
@@ -278,7 +277,7 @@ export default function MarkerDetailsScreen() {
             <Feather
               name={marker.deviationFlag ? "alert-triangle" : "check-circle"}
               size={20}
-              color={marker.deviationFlag ? Colors.light.statusWarning : theme.textSecondary}
+              color={marker.deviationFlag ? Colors.light.warning : theme.textSecondary}
             />
             <ThemedText style={styles.deviationText}>
               {marker.deviationFlag ? t("marker.hasDeviation") : t("marker.noDeviation")}
@@ -287,27 +286,70 @@ export default function MarkerDetailsScreen() {
           <Feather
             name={marker.deviationFlag ? "check" : "plus"}
             size={18}
-            color={marker.deviationFlag ? Colors.light.statusWarning : theme.textTertiary}
+            color={marker.deviationFlag ? Colors.light.warning : theme.textTertiary}
           />
         </Pressable>
 
         {marker.deviationFlag ? (
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.backgroundDefault,
-                borderColor: theme.border,
-                color: theme.textPrimary,
-              },
-            ]}
-            value={deviationNote}
-            onChangeText={setDeviationNote}
-            placeholder={t("marker.deviationReason")}
-            placeholderTextColor={theme.textTertiary}
-            multiline
-            numberOfLines={3}
-          />
+          <>
+            <View style={styles.quickReasonsRow}>
+              {[
+                { key: "obstacle", icon: "box" },
+                { key: "customerApproved", icon: "check-circle" },
+                { key: "routeChange", icon: "git-branch" },
+                { key: "projectError", icon: "alert-circle" },
+              ].map((reason) => (
+                <Pressable
+                  key={reason.key}
+                  style={[
+                    styles.quickReasonButton,
+                    {
+                      backgroundColor: deviationNote === t(`deviation.${reason.key}`)
+                        ? Colors.light.warning + "30"
+                        : theme.backgroundDefault,
+                      borderColor: deviationNote === t(`deviation.${reason.key}`)
+                        ? Colors.light.warning
+                        : theme.border,
+                    },
+                  ]}
+                  onPress={() => setDeviationNote(t(`deviation.${reason.key}`))}
+                >
+                  <Feather
+                    name={reason.icon as any}
+                    size={16}
+                    color={deviationNote === t(`deviation.${reason.key}`) ? Colors.light.warning : theme.textSecondary}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.quickReasonText,
+                      {
+                        color: deviationNote === t(`deviation.${reason.key}`) ? Colors.light.warning : theme.text,
+                      },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {t(`deviation.${reason.key}`)}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.backgroundDefault,
+                  borderColor: theme.border,
+                  color: theme.text,
+                },
+              ]}
+              value={deviationNote}
+              onChangeText={setDeviationNote}
+              placeholder={t("deviation.other")}
+              placeholderTextColor={theme.textTertiary}
+              multiline
+              numberOfLines={3}
+            />
+          </>
         ) : null}
 
         <SectionHeader title={t("marker.photos")} />
@@ -337,7 +379,7 @@ export default function MarkerDetailsScreen() {
             {
               backgroundColor: theme.backgroundDefault,
               borderColor: theme.border,
-              color: theme.textPrimary,
+              color: theme.text,
             },
           ]}
           value={notes}
@@ -349,11 +391,11 @@ export default function MarkerDetailsScreen() {
         />
 
         <Pressable
-          style={[styles.deleteButton, { borderColor: Colors.light.statusError }]}
+          style={[styles.deleteButton, { borderColor: Colors.light.error }]}
           onPress={handleDeleteMarker}
         >
-          <Feather name="trash-2" size={18} color={Colors.light.statusError} />
-          <ThemedText style={[styles.deleteText, { color: Colors.light.statusError }]}>
+          <Feather name="trash-2" size={18} color={Colors.light.error} />
+          <ThemedText style={[styles.deleteText, { color: Colors.light.error }]}>
             {t("marker.delete")}
           </ThemedText>
         </Pressable>
@@ -452,6 +494,28 @@ const styles = StyleSheet.create({
   deviationText: {
     fontSize: 15,
     fontWeight: "500",
+  },
+  quickReasonsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  quickReasonButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    minWidth: 100,
+    maxWidth: "48%",
+  },
+  quickReasonText: {
+    fontSize: 12,
+    fontWeight: "500",
+    flex: 1,
   },
   input: {
     fontSize: 15,

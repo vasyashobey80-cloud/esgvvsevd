@@ -12,6 +12,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { QuickActionButton } from "@/components/QuickActionButton";
 import { ProblemCard } from "@/components/ProblemCard";
 import { EmptyState } from "@/components/EmptyState";
+import { WebWarningBanner } from "@/components/WebWarningBanner";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, Colors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
@@ -82,6 +83,7 @@ export default function DashboardScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }
     >
+      <WebWarningBanner />
       <Animated.View entering={FadeInDown.delay(100).duration(400)}>
         <SectionHeader title={t("dashboard.quickActions")} />
         <View style={styles.quickActionsGrid}>

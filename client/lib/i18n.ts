@@ -194,6 +194,14 @@ const en = {
     loadDemo: "Load demo data",
     resetData: "Reset all data",
     loading: "Loading...",
+    webWarning: "Web demo has limited functionality. Please test on device via Expo Go.",
+  },
+  deviation: {
+    obstacle: "Obstacle (beam/wall)",
+    customerApproved: "Approved by customer",
+    routeChange: "Route change",
+    projectError: "Project error",
+    other: "Other reason",
   },
 };
 
@@ -389,6 +397,14 @@ const cs = {
     loadDemo: "Načíst demo data",
     resetData: "Smazat všechna data",
     loading: "Načítání...",
+    webWarning: "Web demo má omezenou funkcionalitu. Testujte na zařízení přes Expo Go.",
+  },
+  deviation: {
+    obstacle: "Překážka (trám/zeď)",
+    customerApproved: "Schváleno zákazníkem",
+    routeChange: "Změna trasy",
+    projectError: "Chyba projektu",
+    other: "Jiný důvod",
   },
 };
 
@@ -584,6 +600,14 @@ const uk = {
     loadDemo: "Завантажити демо",
     resetData: "Скинути всі дані",
     loading: "Завантаження...",
+    webWarning: "Веб-демо має обмежену функціональність. Тестуйте на пристрої через Expo Go.",
+  },
+  deviation: {
+    obstacle: "Перешкода (балка/стіна)",
+    customerApproved: "Узгоджено з замовником",
+    routeChange: "Зміна траси",
+    projectError: "Помилка проєкту",
+    other: "Інша причина",
   },
 };
 

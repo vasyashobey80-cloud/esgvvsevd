@@ -33,7 +33,23 @@ import { t } from "@/lib/i18n";
 import { markersService, plansService } from "@/lib/db-service";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import type { Marker, PlanSheet, SystemCode } from "@/lib/data";
+import { getElementType } from "@/lib/data";
 import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
+
+const generateCopyCodeHuman = (elementTypeCode: string, existingMarkers: Marker[]): string => {
+  const elementType = getElementType(elementTypeCode);
+  const systemPrefix = elementType?.system?.charAt(0) || "X";
+  
+  const existingCodes = existingMarkers
+    .filter((m) => m.elementTypeCode === elementTypeCode)
+    .map((m) => {
+      const match = m.codeHuman.match(/-(\d+)$/);
+      return match ? parseInt(match[1], 10) : 0;
+    });
+  
+  const nextNumber = existingCodes.length > 0 ? Math.max(...existingCodes) + 1 : 1;
+  return `${systemPrefix}-${String(nextNumber).padStart(3, "0")}`;
+};
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const PLAN_ASPECT_RATIO = 1.414;
@@ -125,6 +141,7 @@ export default function PlanViewerScreen() {
       if (!sourceMarker) return;
 
       try {
+        const codeHuman = generateCopyCodeHuman(sourceMarker.elementTypeCode, markers);
         const newMarker = await markersService.create({
           planSheetId: planId,
           elementTypeCode: sourceMarker.elementTypeCode,
@@ -132,11 +149,8 @@ export default function PlanViewerScreen() {
           y,
           pageIndex: currentPageIndex,
           statusCode: "planned",
-          codeHuman: undefined,
-          assignedToUserId: undefined,
+          codeHuman,
           deviationFlag: false,
-          deviationNote: undefined,
-          notes: undefined,
         });
         
         setMarkers((prev) => [...prev, newMarker]);

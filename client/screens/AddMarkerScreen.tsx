@@ -17,7 +17,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { SectionHeader } from "@/components/SectionHeader";
 import { useTheme } from "@/hooks/useTheme";
-import { Colors, Spacing, BorderRadius } from "@/constants/theme";
+import { Colors, Spacing, BorderRadius, SystemColors } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { markersService } from "@/lib/db-service";
 import { SYSTEMS, getElementTypesBySystem, getElementType } from "@/lib/data";
@@ -25,14 +25,14 @@ import type { SystemCode, ElementType } from "@/lib/data";
 import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
 
 const SYSTEM_COLORS: Record<SystemCode, string> = {
-  POWER: Colors.light.systemPower,
-  LAN: Colors.light.systemLan,
-  WIFI: Colors.light.systemWifi,
-  CCTV: Colors.light.systemCctv,
-  ALARM: Colors.light.systemAlarm,
-  IPVD: Colors.light.systemIpvd,
-  AV: Colors.light.systemAv,
-  GEN: Colors.light.systemGen,
+  POWER: SystemColors.POWER,
+  LAN: SystemColors.LAN,
+  WIFI: SystemColors.WIFI,
+  CCTV: SystemColors.CCTV,
+  ALARM: SystemColors.ALARM,
+  IPVD: SystemColors.IPVD,
+  AV: SystemColors.AV,
+  GEN: SystemColors.GEN,
 };
 
 export default function AddMarkerScreen() {
@@ -134,7 +134,7 @@ export default function AddMarkerScreen() {
                     color:
                       selectedSystem === system.code
                         ? "white"
-                        : theme.textPrimary,
+                        : theme.text,
                   },
                 ]}
               >
@@ -208,7 +208,7 @@ export default function AddMarkerScreen() {
                 {
                   backgroundColor: theme.backgroundDefault,
                   borderColor: theme.border,
-                  color: theme.textPrimary,
+                  color: theme.text,
                 },
               ]}
               value={codeHuman}
