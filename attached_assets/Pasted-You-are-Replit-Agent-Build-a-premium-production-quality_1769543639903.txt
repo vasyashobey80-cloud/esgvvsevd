@@ -1,0 +1,484 @@
+You are Replit Agent. Build a premium, production-quality MVP of a Fieldwire-like mobile app optimized for electricians (power + low-voltage) with offline-first operation, PDF plan viewer, SVG markers (custom icon library), per-type status flows & rules, planned vs actual, team roles/permissions, and 3 languages (EN/CS/UA). iOS + Android.
+
+================================================================================
+0) PRODUCT VISION (DO NOT SKIP)
+================================================================================
+App name: (placeholder) "ElectroPlan"
+Core value: Turn PDF plans into a LIVE on-site electrical work map. Plans are NOT edited; we store an overlay layer of interactive markers with coordinates and metadata. Works fully offline; syncs when online.
+
+Primary user: Foreman / lead electrician (daily user)
+Secondary: Electrical company (5–50 users) purchasing and monitoring
+
+Compete: Fieldwire / PlanGrid / Autodesk Build, but win by:
+- Electric-specific logic (systems, element types, per-type status flows)
+- Planned vs Actual deviations + proof (photos, change notes)
+- Fast marker creation (long-press radial menu + + button + copy)
+- True offline-first (local DB + event log sync)
+- Premium UX: smooth plan viewer, crisp SVG icons, minimal taps
+- Trilingual UI: English, Czech, Ukrainian
+
+================================================================================
+1) TECH STACK (CHOOSE AND IMPLEMENT)
+================================================================================
+Frontend:
+- Flutter (latest stable), iOS + Android
+- State mgmt: Riverpod (preferred) OR Bloc (choose one and be consistent)
+- PDF rendering: stable Flutter PDF viewer (e.g., syncfusion_flutter_pdfviewer OR native PDFium wrapper)
+- SVG rendering: flutter_svg
+- Local DB: Drift (SQLite) OR Isar (choose one). Must support offline queries fast.
+- File cache: store PDFs and SVGs in app documents dir.
+- Image capture/upload: image_picker + compression
+- i18n: Flutter intl + ARB files for en/cs/uk + runtime language override.
+
+Backend:
+Choose ONE backend approach and implement cleanly:
+Option A (recommended for Replit): Node.js + NestJS + PostgreSQL
+- Auth: JWT access + refresh tokens
+- Storage: S3-compatible (MinIO) for PDFs/photos/SVG icons
+- API: REST
+- Sync: event-based endpoints (push/pull)
+- DB: PostgreSQL via Prisma
+Rationale: robust, clear, supports offline sync + audit.
+
+If you choose a different stack (Express/FastAPI), keep same requirements.
+
+================================================================================
+2) NON-NEGOTIABLE QUALITY BARS
+================================================================================
+- Premium UX: clean layout, good typography, responsive, no clutter
+- Fast: plan viewer must be smooth on mid-tier Android
+- Offline-first: app must be usable with zero internet; no spinners blocking core flows
+- Stability: avoid crashes; handle corrupt PDFs, large files, network switching
+- Security: auth, access control per project membership, server-side validation
+- Audit: every meaningful change recorded (event log)
+
+================================================================================
+3) INFORMATION ARCHITECTURE (SCREENS)
+================================================================================
+BOTTOM NAV (suggested):
+- Dashboard
+- Plans
+- Library
+- Team
+- Settings
+
+3.1 DASHBOARD (FIRST SCREEN)
+Purpose: "Control Center for Foreman" — show Problems + Today.
+- Section A: "Problems" (filters: issue, not completed, missing photo, missing test, deviation planned!=actual)
+  Each item shows: floor/plan, element type, short reason.
+  Tap -> open Plan Viewer at the marker (centered & highlighted)
+- Section B: "Today" (foreman creates a small list of tasks or system-generated suggestions)
+  Tap -> opens filtered plan or list.
+- Quick actions: Add marker, Add issue, Search marker by code, Open last plan
+
+3.2 PLANS
+- Project list (if multiple) OR last project auto-open (MVP can do single project but implement structure for multiple)
+- Within project: list of plan sheets (floors), revisions
+- Tap a plan sheet -> Plan Viewer
+
+3.3 PLAN VIEWER (CORE SCREEN)
+Must-have:
+- PDF page viewer with zoom/pan
+- Overlay markers rendered as SVG + status badge/outline
+- Tap marker -> Marker Details bottom sheet
+- Add marker methods (ALL):
+  1) Long-press on plan -> radial menu of favorite types
+  2) "+" button -> choose system/type -> tap to place
+  3) Copy marker -> tap multiple placements; auto numbering
+  4) (Later) AI suggestions placeholder (do not implement fully now)
+- Drag marker to move (if permission)
+- Filters: by System, ElementType, Status, Issues, Deviations
+- Search: by code / name
+- Offline indicator + sync status icon
+
+3.4 MARKER DETAILS (BOTTOM SHEET / FULL SCREEN)
+Minimal taps:
+- Header: icon + localized name + code
+- Big status chip (current)
+- Checklist steps (per-type status flow)
+- Fields (schema-driven): notes, assignedTo, cable info, test result etc.
+- Planned vs Actual toggle:
+  - planned position is initial or imported
+  - actual position can differ; set deviation reason + photo optional
+- Add photo button + gallery
+- History: last 5 changes (who/when/what)
+Actions hidden/disabled based on permissions.
+
+3.5 LIBRARY (SYMBOL / ELEMENT TYPES)
+- List of Systems + ElementTypes
+- Seed default library (below)
+- Allow adding custom ElementType:
+  - upload SVG
+  - set localized names (EN/CS/UA)
+  - select system
+  - choose status flow template
+  - define required fields/rules (simple form)
+
+3.6 TEAM
+- Member list
+- Invite by email (MVP) OR invite link token
+- Set role (Owner/Admin, Foreman, Worker, Viewer)
+- Permissions are action-based with role templates
+
+3.7 SETTINGS
+- Language: EN / CS / UA
+- Theme: light/dark
+- Offline storage management (clear cache)
+- Account: logout, delete (optional)
+
+================================================================================
+4) DOMAIN MODEL (DATA) — MUST IMPLEMENT
+================================================================================
+Server-side entities (Postgres):
+- User {id, email, passwordHash, name, preferredLanguage, createdAt}
+- Project {id, name, createdBy, createdAt}
+- ProjectMember {projectId, userId, role, permissionsOverride?}
+- PlanSheet {id, projectId, name, floorName, revision, pdfUrl, pageCount, createdAt}
+- System {id, code} (seed)
+- StatusFlow {id, code, steps[]} (seed templates)
+- ElementType {
+    id, projectId (null for global defaults OR per-project),
+    code, systemCode, iconSvgUrl,
+    nameKey OR direct localized strings,
+    statusFlowCode,
+    fieldsSchemaJson,
+    rulesJson,
+    isActive
+  }
+- Marker {
+    id, planSheetId, elementTypeId,
+    x, y, scale, rotation,
+    statusCode,
+    codeHuman (auto code),
+    assignedToUserId (nullable),
+    plannedX, plannedY, plannedElementTypeId,
+    actualX, actualY, actualElementTypeId,
+    deviationFlag bool,
+    deviationNote text,
+    createdBy, createdAt, updatedAt
+  }
+- MarkerMedia {id, markerId, url, thumbUrl, note, createdBy, createdAt}
+- Issue {id, markerId, type, note, status(open/resolved), createdBy, createdAt, resolvedBy, resolvedAt}
+
+OFFLINE SYNC:
+- EventLog (server) {
+    id, projectId, entityType, entityId,
+    eventType, payloadJson, createdBy, createdAt, clientEventId
+  }
+
+Local DB (mobile):
+- Mirror tables for PlanSheet, ElementType, Marker, Media, Issue
+- LocalEventQueue {clientEventId, eventType, payload, createdAt, syncState(pending/sent/acked), lastError}
+
+================================================================================
+5) OFFLINE-FIRST SYNC (CRITICAL) — IMPLEMENT MVP
+================================================================================
+Design:
+- Client is usable offline. All user actions write to local DB immediately and also enqueue an event to LocalEventQueue.
+- When online:
+  - PUSH: send pending events in order to POST /sync/push
+  - Server validates permissions, applies changes, writes EventLog, returns ack list
+  - Client marks events acked
+  - PULL: GET /sync/pull?since=lastServerEventTime (or lastEventId) to fetch remote events
+  - Client applies to local DB
+
+Conflict resolution MVP:
+- Last-write-wins on server for simple updates
+- Always preserve server EventLog history
+- If client tries to update a marker that was deleted on server -> return conflict; client marks as error and shows in "Sync issues" list.
+
+Must handle:
+- switching networks
+- partial failures
+- large PDFs (do not re-download if cached)
+- idempotency with clientEventId
+
+Endpoints:
+- POST /sync/push {projectId, events:[{clientEventId, type, payload, createdAt}]}
+- GET /sync/pull?projectId=...&since=... -> {events:[...]}
+
+================================================================================
+6) AUTH + SECURITY (NORMAL APP STUFF)
+================================================================================
+Auth flows:
+- Sign up (email+password+name)
+- Sign in
+- Forgot password (email reset token)
+- Optional email verification (nice)
+- Refresh token rotation
+
+Security:
+- All APIs require auth
+- Every project-scoped action checks membership + permission
+- Validate payloads; never trust client coordinates blindly
+- Rate limit auth endpoints
+
+================================================================================
+7) ROLES + ACTION-BASED PERMISSIONS
+================================================================================
+Roles:
+- OWNER_ADMIN
+- FOREMAN
+- WORKER
+- VIEWER
+
+Permissions (minimum set):
+Plans:
+- plan.upload
+- plan.replace_revision
+- plan.delete
+Markers:
+- marker.create
+- marker.move
+- marker.delete
+- marker.change_type
+Statuses:
+- status.change
+- status.complete
+- status.override_rules
+Planned/Actual:
+- planned_actual.toggle
+- planned_actual.approve
+Media:
+- photo.add
+- photo.delete
+Issues:
+- issue.create
+- issue.resolve
+Team:
+- user.invite
+- user.assign_role
+- user.remove
+Export:
+- export.pdf
+- export.csv
+
+Default role mapping:
+OWNER_ADMIN: all
+FOREMAN: most marker/status/media/issues + limited plan revision
+WORKER: status.change limited (cannot complete), photo.add, issue.create
+VIEWER: read only
+
+UI must hide/disable actions user can’t do.
+
+================================================================================
+8) STATUS FLOWS (PER ELEMENT TYPE) + RULES
+================================================================================
+Implement status flows as templates and allow ElementType to reference one.
+
+Status codes (common):
+- planned
+- cable_done
+- mounted
+- installed
+- connected
+- terminated
+- powered
+- configured
+- tested
+- labeled
+- image_ok
+- recording
+- zone_assigned
+- signal_tested
+- completed
+- issue
+
+Templates (must seed):
+POWER_SOCKET_FLOW:
+- planned -> cable_done -> installed -> connected -> tested -> completed (+issue)
+LAN_RJ45_FLOW:
+- planned -> cable_done -> terminated -> tested -> labeled -> completed (+issue)
+WIFI_AP_FLOW:
+- planned -> mounted -> powered -> configured -> signal_tested -> completed (+issue)
+CCTV_CAM_FLOW:
+- planned -> mounted -> powered -> image_ok -> recording -> completed (+issue)
+ALARM_SENSOR_FLOW:
+- planned -> mounted -> wired -> zone_assigned -> tested -> completed (+issue)
+IPVD_FLOW:
+- planned -> mounted -> connected -> configured -> tested -> completed (+issue)
+AV_FLOW:
+- planned -> mounted -> connected -> configured -> tested -> completed (+issue)
+
+Rules example:
+- cannot set completed unless required steps satisfied
+- tested step may require photo or testResult field
+- LAN completed requires label
+- deviationFlag triggers Problems list
+
+Implement rules as JSON in ElementType.rulesJson:
+- requiredFieldsForStatus
+- requiredStepsForStatus
+- requiresPhotoForStatus
+- etc.
+
+================================================================================
+9) PLANNED VS ACTUAL (KILLER FEATURE)
+================================================================================
+Each marker stores planned position/type and actual position/type.
+- planned defaults to initial created position
+- actual defaults = planned
+If user moves marker in "Actual mode" or toggles planned/actual:
+- set deviationFlag true
+- require deviation note (min 5 chars) OR allow quick reasons list
+Show on dashboard as "Deviation".
+
+Add UI toggle in marker details:
+- Mode: Planned / Actual
+- Moving marker in Actual updates actualX/Y
+
+================================================================================
+10) SYMBOL LIBRARY (SVG) + 3 LANGUAGES
+================================================================================
+SVG-only icons. Status is NOT baked into SVG.
+
+Seed Systems:
+POWER, LAN, WIFI, CCTV, ALARM, IPVD, AV, GEN
+
+Seed ElementTypes with codes (MVP library):
+POWER:
+- PWR_SKT_1 (Socket 230V single)
+- PWR_SKT_2 (Socket 230V double)
+- PWR_400V (Socket 400V / 3P)
+- PWR_LGT_CLG (Ceiling light)
+- PWR_LGT_WALL (Wall light)
+- PWR_SW_1 (Switch 1-gang)
+- PWR_SW_2 (Switch 2-gang)
+- PWR_EML (Emergency light)
+- PWR_EXIT (Exit sign)
+- PWR_JB (Junction box)
+- PWR_DB (Distribution board/panel)
+
+LAN:
+- LAN_RJ45_1 (RJ45 single)
+- LAN_RJ45_2 (RJ45 double)
+- LAN_FBOX (Floor box data)
+- LAN_DROP (Cable drop)
+- LAN_RACK (Rack/DTR)
+- LAN_PP (Patch panel)
+- LAN_SW (Network switch)
+- LAN_TEST (Test point)
+
+WIFI:
+- WIFI_AP_CLG (AP ceiling)
+- WIFI_AP_WALL (AP wall)
+- WIFI_CTRL (Controller optional)
+
+CCTV:
+- CCTV_DOME (Dome camera)
+- CCTV_BULLET (Bullet camera)
+- CCTV_NVR (NVR)
+- CCTV_MON (Monitor)
+- CCTV_JB (Camera junction box)
+
+ALARM:
+- ALM_PIR (PIR)
+- ALM_DC (Door contact)
+- ALM_GB (Glass break)
+- ALM_KP (Keypad)
+- ALM_SIR_IN (Indoor siren)
+- ALM_SIR_OUT (Outdoor siren)
+- ALM_PNL (Alarm panel)
+
+IPVD:
+- IPVD_DOOR (Door station)
+- IPVD_INDOOR (Indoor unit)
+- IPVD_RELAY (Relay module)
+- IPVD_POE (PoE injector optional)
+
+AV:
+- AV_TV (TV point)
+- AV_SPK (Speaker)
+- AV_PROJ (Projector)
+- AV_OUT (AV outlet)
+
+GEN:
+- GEN_NOTE (Note)
+- GEN_ISSUE (Issue)
+- GEN_CHANGE (Change cloud)
+- GEN_TODO (To-do)
+
+Localization requirement:
+- All display names come from i18n keys: element.PWR_SKT_1 etc.
+- Provide ARB for en, cs, uk for:
+  - systems.*
+  - element.*
+  - status.*
+  - dashboard.*
+  - actions.*
+Fallback to EN.
+
+Czech should be “site-technical” (natural for trades), not overly academic.
+
+================================================================================
+11) PREMIUM UX DETAILS (IMPLEMENT)
+================================================================================
+- Dashboard: modern cards, clear hierarchy, no clutter
+- Plan Viewer:
+  - smooth pinch zoom
+  - fast marker rendering (batch paint)
+  - marker clustering optional later, but keep performance in mind
+  - highlight marker on open from dashboard
+- Marker UI:
+  - big status chip and step checklist
+  - one-tap status advance (Next step)
+  - quick add photo
+- Long-press radial menu:
+  - show favorite types (configurable)
+  - default favorites: PWR_SKT_1, LAN_RJ45_2, WIFI_AP_CLG, CCTV_DOME, ALM_PIR, GEN_ISSUE
+- Copy mode:
+  - select marker -> Copy -> tap multiple locations -> Done
+  - auto increment suffix in codeHuman (e.g., LAN-01, LAN-02)
+- Theme:
+  - light/dark
+  - ensure contrast
+
+================================================================================
+12) IMPORT PDF PLANS
+================================================================================
+- Allow upload from mobile to server
+- Cache locally for offline
+- Store metadata: floorName, revision
+- Support multi-page PDFs but treat each page as a PlanSheet page or separate sheet
+- In MVP, assume one page per floor; handle multiple gracefully
+
+================================================================================
+13) EXPORT (MVP SIMPLE)
+================================================================================
+- CSV export: list markers with code, type, status, floor, deviation flag
+- PDF export later; not required for MVP, but create placeholder endpoint
+
+================================================================================
+14) TESTING + ERROR HANDLING (NO BUGGY DEMO)
+================================================================================
+- Unit tests: permission checks, status rules, sync idempotency
+- Integration tests: auth, basic CRUD, sync push/pull
+- Mobile: handle offline transitions, local DB migrations
+- Show user-friendly errors: “Sync failed, will retry”
+- Crash-free: wrap file operations, validate PDFs
+
+================================================================================
+15) DELIVERABLES
+================================================================================
+Provide:
+1) Flutter app source with clean structure
+2) Backend source with DB schema/migrations
+3) Seed script for systems/statusflows/elementtypes + i18n ARB files
+4) README: setup, run, deploy, env vars
+5) Minimal demo data: one project, a few plan sheets, markers
+
+================================================================================
+16) IMPORTANT: DO FIRST
+================================================================================
+Step order:
+1) Auth + project membership
+2) Plan upload + caching
+3) Plan Viewer + marker overlay
+4) Marker CRUD offline + local DB
+5) Event queue + sync push/pull
+6) Status flows + rules
+7) Dashboard queries (Problems/Today)
+8) Library management (SVG upload + localized names)
+9) Polish UI/UX + tests
+
+Build it so it feels premium, fast, and reliable. No half-baked flows.

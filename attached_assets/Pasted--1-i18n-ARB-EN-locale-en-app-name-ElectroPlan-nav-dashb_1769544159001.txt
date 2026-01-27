@@ -1,0 +1,542 @@
+✅ 1) i18n ARB — EN
+{
+  "@@locale": "en",
+
+  "app.name": "ElectroPlan",
+  "nav.dashboard": "Dashboard",
+  "nav.plans": "Plans",
+  "nav.library": "Library",
+  "nav.team": "Team",
+  "nav.settings": "Settings",
+
+  "dashboard.problems": "Problems",
+  "dashboard.today": "Today",
+  "dashboard.quickActions": "Quick actions",
+  "dashboard.filter.missingPhoto": "Missing photo",
+  "dashboard.filter.missingTest": "Missing test",
+  "dashboard.filter.deviation": "Planned ≠ Actual",
+  "dashboard.filter.notCompleted": "Not completed",
+
+  "action.addMarker": "Add marker",
+  "action.addIssue": "Add issue",
+  "action.addPhoto": "Add photo",
+  "action.copy": "Copy",
+  "action.done": "Done",
+  "action.cancel": "Cancel",
+  "action.save": "Save",
+  "action.search": "Search",
+  "action.upload": "Upload",
+  "action.invite": "Invite",
+  "action.logout": "Logout",
+
+  "system.POWER": "Power",
+  "system.LAN": "LAN",
+  "system.WIFI": "Wi-Fi",
+  "system.CCTV": "CCTV",
+  "system.ALARM": "Alarm",
+  "system.IPVD": "Intercom",
+  "system.AV": "AV",
+  "system.GEN": "General",
+
+  "status.planned": "Planned",
+  "status.cable_done": "Cable done",
+  "status.mounted": "Mounted",
+  "status.installed": "Installed",
+  "status.connected": "Connected",
+  "status.terminated": "Terminated",
+  "status.powered": "Powered",
+  "status.configured": "Configured",
+  "status.tested": "Tested",
+  "status.labeled": "Labeled",
+  "status.image_ok": "Image OK",
+  "status.recording": "Recording",
+  "status.wired": "Wired",
+  "status.zone_assigned": "Zone assigned",
+  "status.signal_tested": "Signal tested",
+  "status.completed": "Completed",
+  "status.issue": "Issue",
+
+  "element.PWR_SKT_1": "Socket 230V (single)",
+  "element.PWR_SKT_2": "Socket 230V (double)",
+  "element.PWR_400V": "Socket 400V (3-phase)",
+  "element.PWR_LGT_CLG": "Ceiling light",
+  "element.PWR_LGT_WALL": "Wall light",
+  "element.PWR_SW_1": "Switch (1-gang)",
+  "element.PWR_SW_2": "Switch (2-gang)",
+  "element.PWR_EML": "Emergency light",
+  "element.PWR_EXIT": "Exit sign",
+  "element.PWR_JB": "Junction box",
+  "element.PWR_DB": "Distribution board",
+
+  "element.LAN_RJ45_1": "RJ45 outlet (single)",
+  "element.LAN_RJ45_2": "RJ45 outlet (double)",
+  "element.LAN_FBOX": "Floor box (data)",
+  "element.LAN_DROP": "Cable drop",
+  "element.LAN_RACK": "Rack / DTR",
+  "element.LAN_PP": "Patch panel",
+  "element.LAN_SW": "Network switch",
+  "element.LAN_TEST": "Test point",
+
+  "element.WIFI_AP_CLG": "Wi-Fi AP (ceiling)",
+  "element.WIFI_AP_WALL": "Wi-Fi AP (wall)",
+  "element.WIFI_CTRL": "Wi-Fi controller",
+
+  "element.CCTV_DOME": "Camera (dome)",
+  "element.CCTV_BULLET": "Camera (bullet)",
+  "element.CCTV_NVR": "NVR",
+  "element.CCTV_MON": "Monitor",
+  "element.CCTV_JB": "Camera box",
+
+  "element.ALM_PIR": "PIR sensor",
+  "element.ALM_DC": "Door contact",
+  "element.ALM_GB": "Glass break",
+  "element.ALM_KP": "Keypad",
+  "element.ALM_SIR_IN": "Siren (indoor)",
+  "element.ALM_SIR_OUT": "Siren (outdoor)",
+  "element.ALM_PNL": "Alarm panel",
+
+  "element.IPVD_DOOR": "Door station",
+  "element.IPVD_INDOOR": "Indoor unit",
+  "element.IPVD_RELAY": "Relay module",
+  "element.IPVD_POE": "PoE injector",
+
+  "element.AV_TV": "TV point",
+  "element.AV_SPK": "Speaker",
+  "element.AV_PROJ": "Projector",
+  "element.AV_OUT": "AV outlet",
+
+  "element.GEN_NOTE": "Note",
+  "element.GEN_ISSUE": "Issue marker",
+  "element.GEN_CHANGE": "Change cloud",
+  "element.GEN_TODO": "To-do marker"
+}
+
+✅ 2) i18n ARB — CS (монтажників)
+{
+  "@@locale": "cs",
+
+  "app.name": "ElectroPlan",
+  "nav.dashboard": "Přehled",
+  "nav.plans": "Výkresy",
+  "nav.library": "Knihovna",
+  "nav.team": "Tým",
+  "nav.settings": "Nastavení",
+
+  "dashboard.problems": "Problémy",
+  "dashboard.today": "Dnes",
+  "dashboard.quickActions": "Rychlé akce",
+  "dashboard.filter.missingPhoto": "Chybí fotka",
+  "dashboard.filter.missingTest": "Chybí test",
+  "dashboard.filter.deviation": "Projekt ≠ skutečnost",
+  "dashboard.filter.notCompleted": "Není hotovo",
+
+  "action.addMarker": "Přidat bod",
+  "action.addIssue": "Přidat problém",
+  "action.addPhoto": "Přidat fotku",
+  "action.copy": "Kopírovat",
+  "action.done": "Hotovo",
+  "action.cancel": "Zrušit",
+  "action.save": "Uložit",
+  "action.search": "Hledat",
+  "action.upload": "Nahrát",
+  "action.invite": "Pozvat",
+  "action.logout": "Odhlásit",
+
+  "system.POWER": "Silno",
+  "system.LAN": "Datovka",
+  "system.WIFI": "Wi-Fi",
+  "system.CCTV": "Kamery",
+  "system.ALARM": "Alarm",
+  "system.IPVD": "Vrátný / interkom",
+  "system.AV": "AV",
+  "system.GEN": "Obecné",
+
+  "status.planned": "V plánu",
+  "status.cable_done": "Kabel hotový",
+  "status.mounted": "Namontováno",
+  "status.installed": "Osazeno",
+  "status.connected": "Zapojeno",
+  "status.terminated": "Zakončeno",
+  "status.powered": "Napájené",
+  "status.configured": "Nastavené",
+  "status.tested": "Otestováno",
+  "status.labeled": "Označeno",
+  "status.image_ok": "Obraz OK",
+  "status.recording": "Nahrává",
+  "status.wired": "Zapojeno (vodiče)",
+  "status.zone_assigned": "Zóna nastavená",
+  "status.signal_tested": "Signál OK",
+  "status.completed": "Hotovo",
+  "status.issue": "Problém",
+
+  "element.PWR_SKT_1": "Zásuvka 230V (1×)",
+  "element.PWR_SKT_2": "Zásuvka 230V (2×)",
+  "element.PWR_400V": "Zásuvka 400V (3f)",
+  "element.PWR_LGT_CLG": "Světlo strop",
+  "element.PWR_LGT_WALL": "Světlo stěna",
+  "element.PWR_SW_1": "Vypínač (1×)",
+  "element.PWR_SW_2": "Vypínač (2×)",
+  "element.PWR_EML": "Nouzové světlo",
+  "element.PWR_EXIT": "EXIT cedule",
+  "element.PWR_JB": "Krabice",
+  "element.PWR_DB": "Rozvaděč",
+
+  "element.LAN_RJ45_1": "Datová zásuvka RJ45 (1×)",
+  "element.LAN_RJ45_2": "Datová zásuvka RJ45 (2×)",
+  "element.LAN_FBOX": "Podlahovka (data)",
+  "element.LAN_DROP": "Vývod kabelu",
+  "element.LAN_RACK": "Rack / DTR",
+  "element.LAN_PP": "Patch panel",
+  "element.LAN_SW": "Switch",
+  "element.LAN_TEST": "Test bod",
+
+  "element.WIFI_AP_CLG": "AP Wi-Fi (strop)",
+  "element.WIFI_AP_WALL": "AP Wi-Fi (stěna)",
+  "element.WIFI_CTRL": "Wi-Fi kontroler",
+
+  "element.CCTV_DOME": "Kamera (dome)",
+  "element.CCTV_BULLET": "Kamera (bullet)",
+  "element.CCTV_NVR": "NVR",
+  "element.CCTV_MON": "Monitor",
+  "element.CCTV_JB": "Krabice ke kameře",
+
+  "element.ALM_PIR": "PIR čidlo",
+  "element.ALM_DC": "Magnet (dveře)",
+  "element.ALM_GB": "Tříštění skla",
+  "element.ALM_KP": "Klávesnice",
+  "element.ALM_SIR_IN": "Siréna (vnitřní)",
+  "element.ALM_SIR_OUT": "Siréna (venkovní)",
+  "element.ALM_PNL": "Ústředna alarmu",
+
+  "element.IPVD_DOOR": "Venkovní jednotka",
+  "element.IPVD_INDOOR": "Vnitřní jednotka",
+  "element.IPVD_RELAY": "Relé modul",
+  "element.IPVD_POE": "PoE injektor",
+
+  "element.AV_TV": "TV bod",
+  "element.AV_SPK": "Reproduktor",
+  "element.AV_PROJ": "Projektor",
+  "element.AV_OUT": "AV zásuvka",
+
+  "element.GEN_NOTE": "Poznámka",
+  "element.GEN_ISSUE": "Problém (bod)",
+  "element.GEN_CHANGE": "Mrak změny",
+  "element.GEN_TODO": "Úkol (bod)"
+}
+
+✅ 3) i18n ARB — UK (UA)
+{
+  "@@locale": "uk",
+
+  "app.name": "ElectroPlan",
+  "nav.dashboard": "Огляд",
+  "nav.plans": "Плани",
+  "nav.library": "Бібліотека",
+  "nav.team": "Команда",
+  "nav.settings": "Налаштування",
+
+  "dashboard.problems": "Проблеми",
+  "dashboard.today": "Сьогодні",
+  "dashboard.quickActions": "Швидкі дії",
+  "dashboard.filter.missingPhoto": "Немає фото",
+  "dashboard.filter.missingTest": "Немає тесту",
+  "dashboard.filter.deviation": "Проєкт ≠ Факт",
+  "dashboard.filter.notCompleted": "Не завершено",
+
+  "action.addMarker": "Додати точку",
+  "action.addIssue": "Додати проблему",
+  "action.addPhoto": "Додати фото",
+  "action.copy": "Копіювати",
+  "action.done": "Готово",
+  "action.cancel": "Скасувати",
+  "action.save": "Зберегти",
+  "action.search": "Пошук",
+  "action.upload": "Завантажити",
+  "action.invite": "Запросити",
+  "action.logout": "Вийти",
+
+  "system.POWER": "Силова",
+  "system.LAN": "Локальна мережа",
+  "system.WIFI": "Wi-Fi",
+  "system.CCTV": "Камери",
+  "system.ALARM": "Сигналізація",
+  "system.IPVD": "Домофон / інтерком",
+  "system.AV": "AV",
+  "system.GEN": "Загальні",
+
+  "status.planned": "Заплановано",
+  "status.cable_done": "Кабель готово",
+  "status.mounted": "Змонтовано",
+  "status.installed": "Встановлено",
+  "status.connected": "Підключено",
+  "status.terminated": "Законечено",
+  "status.powered": "Є живлення",
+  "status.configured": "Налаштовано",
+  "status.tested": "Протестовано",
+  "status.labeled": "Промарковано",
+  "status.image_ok": "Зображення OK",
+  "status.recording": "Записує",
+  "status.wired": "Провода підключено",
+  "status.zone_assigned": "Зону призначено",
+  "status.signal_tested": "Сигнал OK",
+  "status.completed": "Завершено",
+  "status.issue": "Проблема",
+
+  "element.PWR_SKT_1": "Розетка 230V (1×)",
+  "element.PWR_SKT_2": "Розетка 230V (2×)",
+  "element.PWR_400V": "Розетка 400V (3ф)",
+  "element.PWR_LGT_CLG": "Світильник стеля",
+  "element.PWR_LGT_WALL": "Світильник стіна",
+  "element.PWR_SW_1": "Вимикач (1×)",
+  "element.PWR_SW_2": "Вимикач (2×)",
+  "element.PWR_EML": "Аварійне світло",
+  "element.PWR_EXIT": "Табличка EXIT",
+  "element.PWR_JB": "Розподільча коробка",
+  "element.PWR_DB": "Щит / розподільник",
+
+  "element.LAN_RJ45_1": "LAN-розетка RJ45 (1×)",
+  "element.LAN_RJ45_2": "LAN-розетка RJ45 (2×)",
+  "element.LAN_FBOX": "Підлогова коробка (data)",
+  "element.LAN_DROP": "Вивід кабелю",
+  "element.LAN_RACK": "Шафа / DTR",
+  "element.LAN_PP": "Патч-панель",
+  "element.LAN_SW": "Комутатор (switch)",
+  "element.LAN_TEST": "Тест-точка",
+
+  "element.WIFI_AP_CLG": "Wi-Fi AP (стеля)",
+  "element.WIFI_AP_WALL": "Wi-Fi AP (стіна)",
+  "element.WIFI_CTRL": "Wi-Fi контролер",
+
+  "element.CCTV_DOME": "Камера (dome)",
+  "element.CCTV_BULLET": "Камера (bullet)",
+  "element.CCTV_NVR": "NVR",
+  "element.CCTV_MON": "Монітор",
+  "element.CCTV_JB": "Коробка для камери",
+
+  "element.ALM_PIR": "Датчик PIR",
+  "element.ALM_DC": "Магніт (двері)",
+  "element.ALM_GB": "Датчик розбиття скла",
+  "element.ALM_KP": "Клавіатура",
+  "element.ALM_SIR_IN": "Сирена (внутрішня)",
+  "element.ALM_SIR_OUT": "Сирена (зовнішня)",
+  "element.ALM_PNL": "Централь сигналізації",
+
+  "element.IPVD_DOOR": "Зовнішній блок",
+  "element.IPVD_INDOOR": "Внутрішній блок",
+  "element.IPVD_RELAY": "Релейний модуль",
+  "element.IPVD_POE": "PoE інжектор",
+
+  "element.AV_TV": "TV-точка",
+  "element.AV_SPK": "Динамік",
+  "element.AV_PROJ": "Проєктор",
+  "element.AV_OUT": "AV-розетка",
+
+  "element.GEN_NOTE": "Нотатка",
+  "element.GEN_ISSUE": "Проблема (точка)",
+  "element.GEN_CHANGE": "Хмарка змін",
+  "element.GEN_TODO": "Задача (точка)"
+}
+
+✅ 4) Seed JSON (Systems + StatusFlows + ElementTypes)
+
+SVG тут як iconSvgRef — агент може замінити на реальні файли/URL.
+
+{
+  "systems": [
+    { "code": "POWER" },
+    { "code": "LAN" },
+    { "code": "WIFI" },
+    { "code": "CCTV" },
+    { "code": "ALARM" },
+    { "code": "IPVD" },
+    { "code": "AV" },
+    { "code": "GEN" }
+  ],
+  "statusFlows": [
+    {
+      "code": "POWER_SOCKET_FLOW",
+      "steps": ["planned","cable_done","installed","connected","tested","completed","issue"]
+    },
+    {
+      "code": "LAN_RJ45_FLOW",
+      "steps": ["planned","cable_done","terminated","tested","labeled","completed","issue"]
+    },
+    {
+      "code": "WIFI_AP_FLOW",
+      "steps": ["planned","mounted","powered","configured","signal_tested","completed","issue"]
+    },
+    {
+      "code": "CCTV_CAM_FLOW",
+      "steps": ["planned","mounted","powered","image_ok","recording","completed","issue"]
+    },
+    {
+      "code": "ALARM_SENSOR_FLOW",
+      "steps": ["planned","mounted","wired","zone_assigned","tested","completed","issue"]
+    },
+    {
+      "code": "IPVD_FLOW",
+      "steps": ["planned","mounted","connected","configured","tested","completed","issue"]
+    },
+    {
+      "code": "AV_FLOW",
+      "steps": ["planned","mounted","connected","configured","tested","completed","issue"]
+    },
+    {
+      "code": "GEN_SIMPLE_FLOW",
+      "steps": ["planned","completed","issue"]
+    }
+  ],
+  "elementTypes": [
+    { "code":"PWR_SKT_1","system":"POWER","nameKey":"element.PWR_SKT_1","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/power_socket_1.svg",
+      "rules":{"completeRequires":["tested"],"statusRequiresPhoto":{"tested":false,"completed":false}} },
+
+    { "code":"PWR_SKT_2","system":"POWER","nameKey":"element.PWR_SKT_2","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/power_socket_2.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_400V","system":"POWER","nameKey":"element.PWR_400V","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/power_400v.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_LGT_CLG","system":"POWER","nameKey":"element.PWR_LGT_CLG","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/light_ceiling.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_LGT_WALL","system":"POWER","nameKey":"element.PWR_LGT_WALL","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/light_wall.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_SW_1","system":"POWER","nameKey":"element.PWR_SW_1","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/switch_1.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_SW_2","system":"POWER","nameKey":"element.PWR_SW_2","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/switch_2.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_EML","system":"POWER","nameKey":"element.PWR_EML","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/emergency_light.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_EXIT","system":"POWER","nameKey":"element.PWR_EXIT","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/exit_sign.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"PWR_JB","system":"POWER","nameKey":"element.PWR_JB","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/junction_box.svg",
+      "rules":{"completeRequires":["installed"]} },
+
+    { "code":"PWR_DB","system":"POWER","nameKey":"element.PWR_DB","statusFlow":"POWER_SOCKET_FLOW","iconSvgRef":"icons/distribution_board.svg",
+      "rules":{"completeRequires":["installed"]} },
+
+    { "code":"LAN_RJ45_1","system":"LAN","nameKey":"element.LAN_RJ45_1","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/rj45_1.svg",
+      "rules":{"completeRequires":["tested","labeled"],"requiredFields":{"labeled":["labelText"]}} },
+
+    { "code":"LAN_RJ45_2","system":"LAN","nameKey":"element.LAN_RJ45_2","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/rj45_2.svg",
+      "rules":{"completeRequires":["tested","labeled"],"requiredFields":{"labeled":["labelText"]}} },
+
+    { "code":"LAN_FBOX","system":"LAN","nameKey":"element.LAN_FBOX","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/floorbox_data.svg",
+      "rules":{"completeRequires":["tested","labeled"]} },
+
+    { "code":"LAN_DROP","system":"LAN","nameKey":"element.LAN_DROP","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/cable_drop.svg",
+      "rules":{"completeRequires":["cable_done"]} },
+
+    { "code":"LAN_RACK","system":"LAN","nameKey":"element.LAN_RACK","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/rack_dtr.svg",
+      "rules":{"completeRequires":["installed"]} },
+
+    { "code":"LAN_PP","system":"LAN","nameKey":"element.LAN_PP","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/patch_panel.svg",
+      "rules":{"completeRequires":["terminated"]} },
+
+    { "code":"LAN_SW","system":"LAN","nameKey":"element.LAN_SW","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/switch.svg",
+      "rules":{"completeRequires":["powered","configured"],"requiredFields":{"configured":["mgmtIp"]}} },
+
+    { "code":"LAN_TEST","system":"LAN","nameKey":"element.LAN_TEST","statusFlow":"LAN_RJ45_FLOW","iconSvgRef":"icons/test_point.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"WIFI_AP_CLG","system":"WIFI","nameKey":"element.WIFI_AP_CLG","statusFlow":"WIFI_AP_FLOW","iconSvgRef":"icons/ap_ceiling.svg",
+      "rules":{"completeRequires":["signal_tested"],"requiredFields":{"signal_tested":["signalOk"]}} },
+
+    { "code":"WIFI_AP_WALL","system":"WIFI","nameKey":"element.WIFI_AP_WALL","statusFlow":"WIFI_AP_FLOW","iconSvgRef":"icons/ap_wall.svg",
+      "rules":{"completeRequires":["signal_tested"]} },
+
+    { "code":"WIFI_CTRL","system":"WIFI","nameKey":"element.WIFI_CTRL","statusFlow":"WIFI_AP_FLOW","iconSvgRef":"icons/wifi_controller.svg",
+      "rules":{"completeRequires":["configured"]} },
+
+    { "code":"CCTV_DOME","system":"CCTV","nameKey":"element.CCTV_DOME","statusFlow":"CCTV_CAM_FLOW","iconSvgRef":"icons/cam_dome.svg",
+      "rules":{"completeRequires":["recording"],"statusRequiresPhoto":{"image_ok":true}} },
+
+    { "code":"CCTV_BULLET","system":"CCTV","nameKey":"element.CCTV_BULLET","statusFlow":"CCTV_CAM_FLOW","iconSvgRef":"icons/cam_bullet.svg",
+      "rules":{"completeRequires":["recording"],"statusRequiresPhoto":{"image_ok":true}} },
+
+    { "code":"CCTV_NVR","system":"CCTV","nameKey":"element.CCTV_NVR","statusFlow":"CCTV_CAM_FLOW","iconSvgRef":"icons/nvr.svg",
+      "rules":{"completeRequires":["configured"],"requiredFields":{"configured":["ipAddress"]}} },
+
+    { "code":"CCTV_MON","system":"CCTV","nameKey":"element.CCTV_MON","statusFlow":"CCTV_CAM_FLOW","iconSvgRef":"icons/monitor.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"CCTV_JB","system":"CCTV","nameKey":"element.CCTV_JB","statusFlow":"CCTV_CAM_FLOW","iconSvgRef":"icons/cam_box.svg",
+      "rules":{"completeRequires":["mounted"]} },
+
+    { "code":"ALM_PIR","system":"ALARM","nameKey":"element.ALM_PIR","statusFlow":"ALARM_SENSOR_FLOW","iconSvgRef":"icons/alarm_pir.svg",
+      "rules":{"completeRequires":["tested","zone_assigned"],"requiredFields":{"zone_assigned":["zoneName"]}} },
+
+    { "code":"ALM_DC","system":"ALARM","nameKey":"element.ALM_DC","statusFlow":"ALARM_SENSOR_FLOW","iconSvgRef":"icons/alarm_door_contact.svg",
+      "rules":{"completeRequires":["tested","zone_assigned"],"requiredFields":{"zone_assigned":["zoneName"]}} },
+
+    { "code":"ALM_GB","system":"ALARM","nameKey":"element.ALM_GB","statusFlow":"ALARM_SENSOR_FLOW","iconSvgRef":"icons/alarm_glassbreak.svg",
+      "rules":{"completeRequires":["tested","zone_assigned"],"requiredFields":{"zone_assigned":["zoneName"]}} },
+
+    { "code":"ALM_KP","system":"ALARM","nameKey":"element.ALM_KP","statusFlow":"ALARM_SENSOR_FLOW","iconSvgRef":"icons/alarm_keypad.svg",
+      "rules":{"completeRequires":["configured"],"requiredFields":{"configured":["deviceAddr"]}} },
+
+    { "code":"ALM_SIR_IN","system":"ALARM","nameKey":"element.ALM_SIR_IN","statusFlow":"ALARM_SENSOR_FLOW","iconSvgRef":"icons/alarm_siren_in.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"ALM_SIR_OUT","system":"ALARM","nameKey":"element.ALM_SIR_OUT","statusFlow":"ALARM_SENSOR_FLOW","iconSvgRef":"icons/alarm_siren_out.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"ALM_PNL","system":"ALARM","nameKey":"element.ALM_PNL","statusFlow":"ALARM_SENSOR_FLOW","iconSvgRef":"icons/alarm_panel.svg",
+      "rules":{"completeRequires":["configured"],"requiredFields":{"configured":["panelId"]}} },
+
+    { "code":"IPVD_DOOR","system":"IPVD","nameKey":"element.IPVD_DOOR","statusFlow":"IPVD_FLOW","iconSvgRef":"icons/intercom_door.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"IPVD_INDOOR","system":"IPVD","nameKey":"element.IPVD_INDOOR","statusFlow":"IPVD_FLOW","iconSvgRef":"icons/intercom_indoor.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"IPVD_RELAY","system":"IPVD","nameKey":"element.IPVD_RELAY","statusFlow":"IPVD_FLOW","iconSvgRef":"icons/intercom_relay.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"IPVD_POE","system":"IPVD","nameKey":"element.IPVD_POE","statusFlow":"IPVD_FLOW","iconSvgRef":"icons/poe_injector.svg",
+      "rules":{"completeRequires":["powered"]} },
+
+    { "code":"AV_TV","system":"AV","nameKey":"element.AV_TV","statusFlow":"AV_FLOW","iconSvgRef":"icons/av_tv.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"AV_SPK","system":"AV","nameKey":"element.AV_SPK","statusFlow":"AV_FLOW","iconSvgRef":"icons/av_speaker.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"AV_PROJ","system":"AV","nameKey":"element.AV_PROJ","statusFlow":"AV_FLOW","iconSvgRef":"icons/av_projector.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"AV_OUT","system":"AV","nameKey":"element.AV_OUT","statusFlow":"AV_FLOW","iconSvgRef":"icons/av_outlet.svg",
+      "rules":{"completeRequires":["tested"]} },
+
+    { "code":"GEN_NOTE","system":"GEN","nameKey":"element.GEN_NOTE","statusFlow":"GEN_SIMPLE_FLOW","iconSvgRef":"icons/note.svg",
+      "rules":{} },
+
+    { "code":"GEN_ISSUE","system":"GEN","nameKey":"element.GEN_ISSUE","statusFlow":"GEN_SIMPLE_FLOW","iconSvgRef":"icons/issue.svg",
+      "rules":{} },
+
+    { "code":"GEN_CHANGE","system":"GEN","nameKey":"element.GEN_CHANGE","statusFlow":"GEN_SIMPLE_FLOW","iconSvgRef":"icons/change_cloud.svg",
+      "rules":{} },
+
+    { "code":"GEN_TODO","system":"GEN","nameKey":"element.GEN_TODO","statusFlow":"GEN_SIMPLE_FLOW","iconSvgRef":"icons/todo.svg",
+      "rules":{} }
+  ]
+}
+
+Як це використати в Replit Agent
+
+Скажи агенту:
+
+створити en.arb, cs.arb, uk.arb
+
+зробити seed-скрипт, який:
+
+вставляє systems/statusFlows/elementTypes
+
+підставляє placeholder SVG (можна прості мінімалістичні)
+
+потім можна замінити SVG на твої
