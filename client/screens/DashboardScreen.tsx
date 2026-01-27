@@ -118,6 +118,14 @@ export default function DashboardScreen() {
     }
   }, [activeProjectId, navigation, navigateToPlans]);
 
+  const navigateToDiagnostic = useCallback(() => {
+    navigation.dispatch(
+      CommonActions.navigate({
+        name: "Diagnostic",
+      })
+    );
+  }, [navigation]);
+
   const totalWork = workSummary.inProgress + workSummary.completed + workSummary.needsTesting;
   const progressPercent = totalWork > 0 ? Math.round((workSummary.completed / totalWork) * 100) : 0;
 
@@ -252,6 +260,26 @@ export default function DashboardScreen() {
             </Pressable>
           </View>
         </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(300).duration(300)}>
+          <Pressable
+            style={[styles.diagnosticCard, { backgroundColor: Colors.light.warning + "15" }]}
+            onPress={navigateToDiagnostic}
+          >
+            <View style={[styles.diagnosticIcon, { backgroundColor: Colors.light.warning }]}>
+              <Feather name="tool" size={24} color="#FFFFFF" />
+            </View>
+            <View style={styles.diagnosticContent}>
+              <ThemedText style={[styles.diagnosticTitle, { color: theme.text }]}>
+                {t("diagnostic.title")}
+              </ThemedText>
+              <ThemedText style={[styles.diagnosticSubtitle, { color: theme.textSecondary }]}>
+                {t("diagnostic.selectSymptom")}
+              </ThemedText>
+            </View>
+            <Feather name="chevron-right" size={24} color={Colors.light.warning} />
+          </Pressable>
+        </Animated.View>
       </ScrollView>
     </ThemedView>
   );
@@ -373,5 +401,30 @@ const styles = StyleSheet.create({
   },
   actionButtonSecondaryText: {
     ...Typography.headline,
+  },
+  diagnosticCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    marginTop: Spacing.lg,
+    gap: Spacing.md,
+  },
+  diagnosticIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  diagnosticContent: {
+    flex: 1,
+  },
+  diagnosticTitle: {
+    ...Typography.headline,
+    marginBottom: Spacing.xs,
+  },
+  diagnosticSubtitle: {
+    ...Typography.caption,
   },
 });
