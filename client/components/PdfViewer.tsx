@@ -1,6 +1,7 @@
-import React, { useRef, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback, useEffect } from "react";
 import { StyleSheet, View, ActivityIndicator } from "react-native";
 import { WebView } from "react-native-webview";
+import * as FileSystem from "expo-file-system/legacy";
 import { ThemedText } from "./ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors } from "@/constants/theme";
@@ -19,6 +20,26 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
   const webViewRef = useRef<WebView>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [base64Data, setBase64Data] = useState<string | null>(null);
+  
+  useEffect(() => {
+    const loadFile = async () => {
+      try {
+        const fileInfo = await FileSystem.getInfoAsync(uri);
+        if (!fileInfo.exists) {
+          setError(`Missing PDF "${uri}".`);
+          setLoading(false);
+          return;
+        }
+        const content = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+        setBase64Data(content);
+      } catch (err: any) {
+        setError(`Failed to read PDF: ${err.message || err}`);
+        setLoading(false);
+      }
+    };
+    loadFile();
+  }, [uri]);
 
   const handleMessage = useCallback(
     (event: { nativeEvent: { data: string } }) => {
@@ -148,7 +169,12 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
       }
     }
     
-    loadPdf('${uri}');
+    const pdfData = atob('${base64Data || ""}');
+    const pdfArray = new Uint8Array(pdfData.length);
+    for (let i = 0; i < pdfData.length; i++) {
+      pdfArray[i] = pdfData.charCodeAt(i);
+    }
+    loadPdf({ data: pdfArray });
     
     let tapStartX = 0, tapStartY = 0, tapStartTime = 0;
     container.addEventListener('touchstart', (e) => {
@@ -184,6 +210,17 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
           Failed to load PDF
         </ThemedText>
         <ThemedText style={{ color: theme.textSecondary }}>{error}</ThemedText>
+      </View>
+    );
+  }
+  
+  if (!base64Data) {
+    return (
+      <View style={[styles.container, styles.center, { backgroundColor: theme.backgroundDefault }]}>
+        <ActivityIndicator size="large" color={Colors.light.accent} />
+        <ThemedText style={{ marginTop: 12, color: theme.textSecondary }}>
+          Reading PDF file...
+        </ThemedText>
       </View>
     );
   }
