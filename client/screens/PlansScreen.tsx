@@ -17,7 +17,8 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import { documentDirectory, copyAsync } from "expo-file-system";
+import { Directory } from "expo-file-system/next";
 import * as Haptics from "expo-haptics";
 
 import { PlanCard } from "@/components/PlanCard";
@@ -98,14 +99,14 @@ export default function PlansScreen() {
       const file = result.assets[0];
       const fileName = file.name.replace(".pdf", "").replace(/_/g, " ").replace(/-/g, " ");
       
-      const plansDir = `${FileSystem.documentDirectory}plans/`;
-      const dirInfo = await FileSystem.getInfoAsync(plansDir);
-      if (!dirInfo.exists) {
-        await FileSystem.makeDirectoryAsync(plansDir, { intermediates: true });
+      const plansDir = new Directory(documentDirectory!, "plans");
+      if (!plansDir.exists) {
+        plansDir.create();
       }
       
-      const permanentUri = `${plansDir}${Date.now()}_${file.name}`;
-      await FileSystem.copyAsync({
+      const dirUri = plansDir.uri.endsWith('/') ? plansDir.uri : `${plansDir.uri}/`;
+      const permanentUri = `${dirUri}${Date.now()}_${file.name}`;
+      await copyAsync({
         from: file.uri,
         to: permanentUri,
       });
