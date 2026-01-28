@@ -13,6 +13,7 @@ import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
+import { ProgressRing } from "@/components/ProgressRing";
 import { useTheme } from "@/hooks/useTheme";
 import { t } from "@/lib/i18n";
 import { Colors, Spacing, BorderRadius, Typography } from "@/constants/theme";
@@ -162,43 +163,41 @@ export default function ProjectsScreen() {
                     </View>
                   ) : null}
 
-                  <View style={styles.statsRow}>
-                    <View style={styles.statItem}>
-                      <ThemedText style={[styles.statValue, { color: theme.text }]}>
-                        {project.plansCount}
-                      </ThemedText>
-                      <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                        {t("project.plans")}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.statItem}>
-                      <ThemedText style={[styles.statValue, { color: Colors.light.success }]}>
-                        {progress}%
-                      </ThemedText>
-                      <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                        {t("project.complete")}
-                      </ThemedText>
-                    </View>
-                    {project.problemsCount > 0 ? (
+                  <View style={styles.statsRowEnhanced}>
+                    <ProgressRing
+                      progress={progress}
+                      size={52}
+                      strokeWidth={5}
+                      color={Colors.light.success}
+                      backgroundColor={theme.backgroundSecondary}
+                    />
+                    <View style={styles.statsTextGroup}>
                       <View style={styles.statItem}>
-                        <ThemedText style={[styles.statValue, { color: Colors.light.error }]}>
-                          {project.problemsCount}
+                        <ThemedText style={[styles.statValue, { color: theme.text }]}>
+                          {project.plansCount}
                         </ThemedText>
                         <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
-                          {t("project.problems")}
+                          {t("project.plans")}
                         </ThemedText>
                       </View>
-                    ) : null}
-                  </View>
-
-                  <View style={styles.progressContainer}>
-                    <View style={[styles.progressTrack, { backgroundColor: theme.backgroundSecondary }]}>
-                      <View
-                        style={[
-                          styles.progressBar,
-                          { width: `${progress}%`, backgroundColor: Colors.light.success },
-                        ]}
-                      />
+                      <View style={styles.statItem}>
+                        <ThemedText style={[styles.statValue, { color: theme.text }]}>
+                          {project.totalMarkers}
+                        </ThemedText>
+                        <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+                          {t("plan.markers")}
+                        </ThemedText>
+                      </View>
+                      {project.problemsCount > 0 ? (
+                        <View style={styles.statItem}>
+                          <ThemedText style={[styles.statValue, { color: Colors.light.error }]}>
+                            {project.problemsCount}
+                          </ThemedText>
+                          <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+                            {t("project.problems")}
+                          </ThemedText>
+                        </View>
+                      ) : null}
                     </View>
                   </View>
 
@@ -323,6 +322,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 28,
     marginBottom: 20,
+  },
+  statsRowEnhanced: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  statsTextGroup: {
+    flexDirection: "row",
+    flex: 1,
+    gap: 24,
   },
   statItem: {
     alignItems: "flex-start",
