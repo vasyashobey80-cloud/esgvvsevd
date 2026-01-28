@@ -133,8 +133,8 @@ function MarkerTag({
             left: x,
             top: y,
             transform: [
-              { translateX: -20 },
-              { translateY: -10 },
+              { translateX: -22 },
+              { translateY: -11 },
               { scale: inverseScale },
             ],
             backgroundColor: color,

@@ -91,16 +91,34 @@ export default function PlanViewerScreen() {
   const planHeight = planWidth * PLAN_ASPECT_RATIO;
 
   useLayoutEffect(() => {
-    if (plan && project) {
+    if (plan) {
       navigation.setOptions({
         headerTitle: () => (
-          <View style={{ alignItems: "center" }}>
-            <ThemedText style={{ fontSize: 12, color: theme.textTertiary }}>
-              {project.name}
+          <View style={{ alignItems: "center", flex: 1 }}>
+            <ThemedText 
+              style={{ fontSize: 15, fontWeight: "600", color: theme.text }}
+              numberOfLines={1}
+            >
+              {plan.name}
             </ThemedText>
-            <ThemedText style={{ fontSize: 16, fontWeight: "600", color: theme.text }}>
-              {plan.floorName} - Rev {plan.revision}
-            </ThemedText>
+            {project ? (
+              <ThemedText style={{ fontSize: 11, color: theme.textTertiary }}>
+                {plan.floorName} - Rev {plan.revision}
+              </ThemedText>
+            ) : null}
+          </View>
+        ),
+        headerRight: () => (
+          <View style={{ flexDirection: "row", gap: 16, marginRight: 8 }}>
+            <Pressable onPress={() => {}}>
+              <Feather name="search" size={22} color={theme.text} />
+            </Pressable>
+            <Pressable onPress={() => {}}>
+              <Feather name="share" size={22} color={theme.text} />
+            </Pressable>
+            <Pressable onPress={() => {}}>
+              <Feather name="list" size={22} color={theme.text} />
+            </Pressable>
           </View>
         ),
       });
@@ -456,9 +474,11 @@ export default function PlanViewerScreen() {
 
   const planImageUri = plan.imageUri || plan.pdfUri;
 
+  const todayDate = new Date().toISOString().split('T')[0];
+
   return (
     <GestureHandlerRootView style={styles.container}>
-      <View style={styles.canvas}>
+      <View style={[styles.canvas, { backgroundColor: theme.backgroundSecondary }]}>
         <OfflineBadge style={styles.offlineBadge} />
         
         <View style={styles.canvasArea}>
@@ -470,17 +490,16 @@ export default function PlanViewerScreen() {
                     source={{ uri: planImageUri }}
                     style={styles.planImage}
                     contentFit="contain"
-                    transition={0}
+                    transition={200}
                     cachePolicy="memory-disk"
+                    placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
+                    placeholderContentFit="contain"
                   />
                 ) : (
                   <View style={styles.placeholder}>
-                    <Feather name="image" size={64} color="#666" />
+                    <Feather name="file-text" size={48} color="#9CA3AF" />
                     <ThemedText style={styles.placeholderText}>
                       {plan.name}
-                    </ThemedText>
-                    <ThemedText style={styles.placeholderSubtext}>
-                      {t("plan.tapToAddMarkers")}
                     </ThemedText>
                   </View>
                 )}
@@ -502,53 +521,38 @@ export default function PlanViewerScreen() {
           </GestureDetector>
         </View>
 
-        <View style={[styles.toolbar, { bottom: insets.bottom + Spacing.lg }]}>
-          <View style={[styles.toolbarInner, { backgroundColor: theme.backgroundDefault }]}>
-            <Pressable style={styles.toolbarButton} onPress={resetView}>
-              <Feather name="maximize" size={22} color={theme.textSecondary} />
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 8 }]}>
+          <View style={[styles.bottomBarContent, { backgroundColor: theme.backgroundDefault }]}>
+            <Pressable style={styles.dateSelector}>
+              <ThemedText style={styles.dateText}>{todayDate}</ThemedText>
+              <Feather name="chevron-up" size={16} color={theme.text} />
             </Pressable>
-            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
-            <Pressable
-              style={[styles.toolbarButton, isEditMode && styles.toolbarButtonActive]}
-              onPress={toggleEditMode}
-            >
-              <Feather
-                name="move"
-                size={22}
-                color={isEditMode ? Colors.light.accent : theme.textSecondary}
-              />
-            </Pressable>
-            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
-            <Pressable
-              style={[styles.toolbarButton, isCopyMode && styles.toolbarButtonActive]}
-              onPress={toggleCopyMode}
-            >
-              <Feather
-                name="copy"
-                size={22}
-                color={isCopyMode ? Colors.light.accent : theme.textSecondary}
-              />
-            </Pressable>
-            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
-            <Pressable
-              style={[styles.toolbarButton, showPlanned && styles.toolbarButtonActive]}
-              onPress={togglePlannedView}
-            >
-              <Feather
-                name={showPlanned ? "eye" : "eye-off"}
-                size={22}
-                color={showPlanned ? Colors.light.accent : theme.textSecondary}
-              />
-            </Pressable>
-            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
-            <ThemedText style={[styles.modeLabel, { color: theme.textSecondary }]}>
-              {showPlanned ? t("plan.planned") : t("plan.actual")}
-            </ThemedText>
+            
+            <View style={styles.bottomActions}>
+              <Pressable style={styles.actionButton} onPress={resetView}>
+                <Feather name="maximize-2" size={20} color={theme.textSecondary} />
+              </Pressable>
+              <Pressable 
+                style={[styles.actionButton, isEditMode && styles.actionButtonActive]} 
+                onPress={toggleEditMode}
+              >
+                <Feather name="move" size={20} color={isEditMode ? Colors.light.accent : theme.textSecondary} />
+              </Pressable>
+              <Pressable 
+                style={[styles.actionButton, isCopyMode && styles.actionButtonActive]} 
+                onPress={toggleCopyMode}
+              >
+                <Feather name="copy" size={20} color={isCopyMode ? Colors.light.accent : theme.textSecondary} />
+              </Pressable>
+              <Pressable style={styles.fabButton}>
+                <Feather name="chevron-up" size={24} color="#fff" />
+              </Pressable>
+            </View>
           </View>
         </View>
 
         {isCopyMode && (
-          <View style={[styles.copyHint, { backgroundColor: theme.backgroundDefault, bottom: insets.bottom + Spacing.lg + 56 }]}>
+          <View style={[styles.copyHint, { backgroundColor: theme.backgroundDefault, bottom: insets.bottom + 70 }]}>
             <ThemedText style={{ color: theme.textSecondary, fontSize: 12 }}>
               {selectedMarkerId ? t("plan.copyHint") : t("plan.selectToCopy")}
             </ThemedText>
@@ -622,38 +626,54 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#888",
   },
-  toolbar: {
+  bottomBar: {
     position: "absolute",
-    left: Spacing.lg,
-    right: Spacing.lg,
-    alignItems: "center",
+    bottom: 0,
+    left: 0,
+    right: 0,
   },
-  toolbarInner: {
+  bottomBarContent: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.lg,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.1)",
   },
-  toolbarButton: {
+  dateSelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.05)",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    gap: 6,
+  },
+  dateText: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  bottomActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  actionButton: {
     padding: Spacing.sm,
     borderRadius: BorderRadius.sm,
   },
-  toolbarButtonActive: {
+  actionButtonActive: {
     backgroundColor: Colors.light.accent + "20",
   },
-  toolbarDivider: {
-    width: 1,
-    height: 24,
-    marginHorizontal: Spacing.md,
-  },
-  modeLabel: {
-    fontSize: 14,
+  fabButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.light.accent,
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: Spacing.sm,
   },
   copyHint: {
     position: "absolute",
