@@ -1,6 +1,5 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Text as SvgText, Path } from "react-native-svg";
+import { StyleSheet, View, Text } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -28,35 +27,19 @@ interface MarkerOverlayProps {
   showPlanned?: boolean;
 }
 
-const MARKER_SIZE = 28;
-const PIN_HEIGHT = 36;
-
 const getSystemColor = (elementTypeCode: string): string => {
   const elementType = getElementType(elementTypeCode);
   if (!elementType) return "#6B7280";
   return SystemColors[elementType.system] || "#6B7280";
 };
 
-const getStatusOpacity = (statusCode: string): number => {
-  switch (statusCode) {
-    case "planned":
-      return 0.6;
-    case "completed":
-      return 1.0;
-    case "issue":
-      return 1.0;
-    default:
-      return 0.8;
-  }
-};
-
-const getStatusStroke = (statusCode: string): string => {
+const getStatusBorderColor = (statusCode: string): string => {
   if (statusCode === "issue") return Colors.light.error;
   if (statusCode === "completed") return Colors.light.success;
   return "transparent";
 };
 
-interface MarkerPinProps {
+interface MarkerTagProps {
   marker: Marker;
   x: number;
   y: number;
@@ -68,10 +51,9 @@ interface MarkerPinProps {
   isEditMode?: boolean;
   containerWidth: number;
   containerHeight: number;
-  showPlanned?: boolean;
 }
 
-function MarkerPin({
+function MarkerTag({
   marker,
   x,
   y,
@@ -83,19 +65,14 @@ function MarkerPin({
   isEditMode,
   containerWidth,
   containerHeight,
-  showPlanned,
-}: MarkerPinProps) {
+}: MarkerTagProps) {
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const isDragging = useSharedValue(false);
 
   const color = getSystemColor(marker.elementTypeCode);
-  const opacity = getStatusOpacity(marker.statusCode);
-  const strokeColor = getStatusStroke(marker.statusCode);
-  const shortCode = marker.codeHuman.slice(-3);
-
-  const size = isSelected ? MARKER_SIZE + 6 : MARKER_SIZE;
-  const height = isSelected ? PIN_HEIGHT + 6 : PIN_HEIGHT;
+  const borderColor = getStatusBorderColor(marker.statusCode);
+  const label = marker.codeHuman;
 
   const panGesture = Gesture.Pan()
     .enabled(isEditMode === true)
@@ -142,69 +119,36 @@ function MarkerPin({
     transform: [
       { translateX: translateX.value },
       { translateY: translateY.value },
-      { scale: isDragging.value ? 1.15 : 1 },
+      { scale: isDragging.value ? 1.1 : 1 },
     ],
+    opacity: isDragging.value ? 0.9 : 1,
   }));
 
   return (
     <GestureDetector gesture={composedGesture}>
       <Animated.View
         style={[
-          styles.markerContainer,
+          styles.tagContainer,
           {
             left: x,
             top: y,
             transform: [
-              { translateX: -size / 2 },
-              { translateY: -height },
+              { translateX: -20 },
+              { translateY: -10 },
               { scale: inverseScale },
             ],
+            backgroundColor: color,
+            borderColor: isSelected ? Colors.light.accent : borderColor,
+            borderWidth: isSelected ? 2 : borderColor !== "transparent" ? 1.5 : 0,
           },
           animatedStyle,
         ]}
       >
-        <Svg width={size} height={height} viewBox={`0 0 ${size} ${height}`}>
-          <Path
-            d={`M${size / 2} ${height} 
-               L${size * 0.35} ${size * 0.85} 
-               A${size / 2 - 1} ${size / 2 - 1} 0 1 1 ${size * 0.65} ${size * 0.85} 
-               Z`}
-            fill={color}
-            fillOpacity={opacity}
-            stroke={isSelected ? Colors.light.accent : strokeColor}
-            strokeWidth={isSelected ? 3 : strokeColor === "transparent" ? 0 : 2}
-          />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={size / 2 - 6}
-            fill="rgba(255,255,255,0.9)"
-          />
-          <SvgText
-            x={size / 2}
-            y={size / 2 + 4}
-            fontSize={10}
-            fontWeight="bold"
-            fill={color}
-            textAnchor="middle"
-          >
-            {shortCode}
-          </SvgText>
-        </Svg>
+        <Text style={styles.tagLabel} numberOfLines={1}>
+          {label}
+        </Text>
         {marker.deviationFlag ? (
-          <View style={[styles.deviationBadge, { right: -2, top: -2 }]} />
-        ) : null}
-        {showPlanned !== undefined ? (
-          <View
-            style={[
-              styles.modeIndicator,
-              {
-                backgroundColor: showPlanned ? "#3B82F6" : "#F59E0B",
-                left: -4,
-                top: 2,
-              },
-            ]}
-          />
+          <View style={styles.deviationDot} />
         ) : null}
       </Animated.View>
     </GestureDetector>
@@ -223,7 +167,7 @@ export function MarkerOverlay({
   isEditMode,
   showPlanned,
 }: MarkerOverlayProps) {
-  const inverseScale = Math.max(0.5, Math.min(1.5, 1 / zoomScale));
+  const inverseScale = Math.max(0.4, Math.min(1.2, 1 / zoomScale));
 
   return (
     <View
@@ -240,7 +184,7 @@ export function MarkerOverlay({
         const pixelY = displayY * containerHeight;
 
         return (
-          <MarkerPin
+          <MarkerTag
             key={marker.id}
             marker={marker}
             x={pixelX}
@@ -257,7 +201,6 @@ export function MarkerOverlay({
             isEditMode={isEditMode}
             containerWidth={containerWidth}
             containerHeight={containerHeight}
-            showPlanned={showPlanned}
           />
         );
       })}
@@ -271,24 +214,35 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
   },
-  markerContainer: {
+  tagContainer: {
     position: "absolute",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 3,
+    minWidth: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
   },
-  deviationBadge: {
-    position: "absolute",
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.light.warning,
-    borderWidth: 2,
-    borderColor: "white",
+  tagLabel: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "600",
+    textAlign: "center",
   },
-  modeIndicator: {
+  deviationDot: {
     position: "absolute",
+    top: -3,
+    right: -3,
     width: 8,
     height: 8,
     borderRadius: 4,
-    borderWidth: 1,
+    backgroundColor: Colors.light.warning,
+    borderWidth: 1.5,
     borderColor: "white",
   },
 });
