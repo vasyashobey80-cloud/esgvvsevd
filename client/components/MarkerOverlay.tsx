@@ -167,7 +167,7 @@ export function MarkerOverlay({
   isEditMode,
   showPlanned,
 }: MarkerOverlayProps) {
-  const inverseScale = Math.max(0.4, Math.min(1.2, 1 / zoomScale));
+  const inverseScale = Math.max(0.8, Math.min(1.4, 1 / zoomScale));
 
   return (
     <View

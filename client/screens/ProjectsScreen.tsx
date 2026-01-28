@@ -276,12 +276,17 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   projectsList: {
-    gap: Spacing.lg,
+    gap: 20,
   },
   projectCard: {
-    padding: Spacing.xl,
-    borderRadius: BorderRadius.lg,
+    padding: 24,
+    borderRadius: 20,
     position: "relative",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   projectHeader: {
     flexDirection: "row",
@@ -316,8 +321,8 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    gap: Spacing["2xl"],
-    marginBottom: Spacing.lg,
+    gap: 28,
+    marginBottom: 20,
   },
   statItem: {
     alignItems: "flex-start",
@@ -332,8 +337,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   progressTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 8,
+    borderRadius: 4,
     overflow: "hidden",
   },
   progressBar: {

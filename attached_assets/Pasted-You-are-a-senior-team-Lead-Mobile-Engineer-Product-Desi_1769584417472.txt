@@ -1,0 +1,247 @@
+You are a senior team (Lead Mobile Engineer + Product Designer + Backend Engineer + QA).
+Goal: Turn ElectroPlan into a premium, field-ready construction/electrical plan management app that beats Fieldwire for electricians.
+
+Core principles:
+- Offline-first always works (no internet on sites).
+- Plan viewing must feel like Fieldwire: smooth, crisp zoom, never freezes, behaves like a map.
+- Multi-project is mandatory: users manage multiple construction projects.
+- Collaboration: changes from other users appear automatically when online.
+- Premium UI: spacing, typography, hierarchy; not “developer UI”.
+
+Current constraints:
+- We currently run in Expo Go on Replit (EAS/dev builds not available here).
+- We already use SQLite locally (expo-sqlite).
+- We use expo-image for images.
+- Web PDF is not acceptable (WebView removed).
+
+========================
+PHASE 0 — CLEAN ARCHITECTURE RULES (MANDATORY)
+========================
+1) Single source of truth:
+- Local SQLite is the source of truth.
+- Remote sync updates SQLite.
+- UI reads from SQLite only.
+
+2) Project scoping:
+- Every plan, marker, issue, element type must be scoped to projectId.
+- No global leakage.
+
+3) Event queue sync:
+- Every local mutation writes to local_events queue with uuid, type, payload, createdAt.
+- When online: push queue -> server -> pull incremental updates -> apply to SQLite.
+
+========================
+PHASE 1 — MULTI-PROJECT ROOT NAVIGATION (MUST)
+========================
+Implement new root flow:
+
+RootStack:
+- ProjectsScreen (default home)
+- CreateProjectScreen (modal)
+- ProjectTabs (BottomTabs) shown only when activeProjectId exists
+
+Persist:
+- activeProjectId in AsyncStorage.
+- projects in SQLite.
+
+ProjectsScreen:
+- Premium cards (not list rows).
+- Each card shows:
+  - project name
+  - address
+  - problems count badge
+  - progress bar (completed markers / total markers)
+- FAB: + New Project
+- Tap project sets activeProjectId and opens ProjectTabs.
+- Add “Switch project” entry in ProjectTabs header.
+
+CreateProjectScreen:
+- name required (min 3 chars)
+- address optional
+- description optional
+
+========================
+PHASE 2 — FIELDWIRE-LEVEL PLAN VIEWER ENGINE (MOST IMPORTANT)
+========================
+We must implement a real plan engine (map-like), not a document viewer.
+
+A) Plan rendering MUST be tile-based multi-resolution:
+- Do NOT use single low-res images.
+- Use tiles at multiple zoom levels (z0..z3).
+- Each tile is 512x512.
+- Use PNG or WebP (high quality; avoid visible artifacts).
+- Progressive: show low-res immediately, then load hi-res tiles as user zooms.
+
+B) Tile manifest:
+For each planSheet page, store:
+- planId, pageIndex
+- baseWidth, baseHeight (in pixels at z0)
+- maxZoomLevel
+- tileSize
+- tilesUrlTemplate like: {baseUrl}/{pageIndex}/z{z}/x{x}_y{y}.webp
+
+C) Viewer behavior (must match Fieldwire/Maps):
+- Canvas background dark.
+- Plan centered on open with fit-to-width or fit-to-content.
+- Pinch zoom must be focal-point based (zoom under fingers), not center-based.
+- Pan should clamp to bounds so plan cannot be lost.
+- Double tap zoom in 2x at tap point; double tap again -> reset to fit.
+- Reset view button (fit + center).
+- Smooth 60fps gestures with Reanimated on UI thread.
+
+D) Marker behavior must match Fieldwire:
+- Markers move with plan (position in world coordinates),
+  BUT their visual size stays screen-sized (inverse scale).
+- markerScale = clamp(1/scale, 0.8, 1.4)
+- Selection UI (rings, big labels like “001”) must also be screen-sized and never become huge.
+- Marker anchor: bottom-center for pin icons; for tag markers anchor center.
+
+E) Overlay:
+- Markers are rendered in a separate layer above tiles but use same world coordinate system.
+- No marker layer should apply its own zoom transform except inverse-scale.
+
+F) Performance:
+- Viewport culling: render only markers inside visible bounds + margin.
+- Avoid re-rendering all markers on every frame; use memoization and animated styles.
+- Tile caching on device via FileSystem (store tiles offline per project/plan).
+
+========================
+PHASE 3 — PLANS MANAGEMENT (UPLOAD + VERSIONING)
+========================
+Plans screen:
+- Show plan list/grid with previews.
+- MUST have Add Plan via:
+  (1) empty state primary CTA
+  (2) FAB + action sheet (Upload PDF / Replace revision)
+
+Plan ingestion pipeline:
+- Since we cannot do native PDF rendering in Expo Go, implement server-side conversion pipeline:
+  - Upload PDF to remote storage
+  - Convert to multi-zoom tiles
+  - Return tile manifest to app
+If server not available yet, implement a temporary local “mock tile set” for demo.
+
+Auto-versioning:
+- PlanSheet has version/revision.
+- New upload -> creates new version and links to previous version.
+- Provide version switch dropdown.
+- Later: overlay compare mode (v1 vs v2) with opacity slider.
+
+========================
+PHASE 4 — TASKS / MARKERS / RULES (ELECTRICAL ADVANTAGE)
+========================
+Markers represent electrical elements, not generic “tasks”.
+
+1) Element types:
+- Library grouped by systems: POWER, LIGHTING, LAN, WIFI, CCTV, ALARM, IPVD, AV, GEN.
+- Each element type defines:
+  - code, name, icon
+  - default status flow rules
+  - requirements: photo needed, test needed, etc.
+
+2) Status workflow:
+Implement per-type status transitions:
+- Planned -> Installed -> Tested -> Completed (example)
+- Validate transitions (e.g., cannot complete without photo if required).
+- Deviation reason required min 5 chars if status = deviation.
+
+3) Problems dashboard:
+Compute problems via SQL:
+- status not completed
+- missing required photo
+- missing required test
+- deviation without reason
+Show top issues and tap navigates to marker on plan.
+
+4) Copy mode:
+Select marker -> tap empty -> duplicates marker.
+New marker starts Planned.
+
+5) Planned vs Actual:
+Store plannedX/Y and actualX/Y.
+Toggle planned/actual view.
+In planned view editing disabled.
+
+========================
+PHASE 5 — COLLABORATION + LIVE UPDATES
+========================
+Implement incremental sync:
+- Pull changes since lastSync for activeProjectId.
+- Poll every 3–5 seconds when online (MVP).
+- Apply updates to SQLite.
+- Plan viewer should update marker overlay without resetting zoom/position.
+
+========================
+PHASE 6 — AUTH + ROLES + TEAM
+========================
+Implement full normal app auth:
+- Register, Login, Logout
+- Users table
+- Project membership table
+Roles:
+- Owner, Foreman, Worker (installer)
+Permissions:
+- Worker: can add/update markers, cannot delete projects
+- Foreman: manage plans, assign tasks
+- Owner: full access
+
+Team screen:
+- list members + role badges
+- invite by email (can be stubbed for MVP)
+
+========================
+PHASE 7 — PREMIUM UI/UX (NON-NEGOTIABLE)
+========================
+Design rules:
+- Screen padding 24
+- Card radius 20–24
+- Section spacing 28–32
+- Orange is action-only (FAB, primary buttons, active tab)
+- Status colors: green/yellow/red
+- Typography hierarchy: bigger titles, subtle secondary text
+- Remove clutter: one hero per screen
+
+Update all screens to match premium:
+- Projects: hero cards + FAB
+- Overview: Problems hero + Today summary
+- Plans: list/grid + FAB
+- Library: clean grouped lists with icons
+- Settings: language + cache + demo section
+
+========================
+PHASE 8 — I18N (EN/CS/UA)
+========================
+Full translation coverage:
+- all strings must exist in all 3 languages
+- language switching updates tabs/headers instantly
+
+========================
+PHASE 9 — QA / ACCEPTANCE TESTS
+========================
+Acceptance criteria:
+1) Multi-project works. Tabs appear only inside project.
+2) Plan viewer behaves like Fieldwire:
+   - focal pinch zoom
+   - smooth pan, clamped bounds
+   - double tap zoom
+   - reset view
+   - crisp zoom via tiles
+   - markers stay screen-sized
+3) Offline-first:
+   - Create marker offline
+   - Sync later
+4) Live updates:
+   - Another user adds marker -> appears automatically (polling)
+5) Premium UI looks consistent and spaced.
+
+Deliverables:
+- Updated SQLite schema + migrations
+- Updated navigation
+- Tile-based plan viewer engine
+- Plan upload + manifests (mock or real)
+- Marker system + rules + dashboard problems
+- Auth + team roles scaffolding
+- Full translations
+
+Execute in order. Do not skip Plan Viewer engine.
+If any step needs backend, create a mock server module inside the repo so the app can demo end-to-end.
