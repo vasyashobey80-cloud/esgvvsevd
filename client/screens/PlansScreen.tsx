@@ -295,9 +295,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   emptyCard: {
-    padding: Spacing["3xl"],
-    borderRadius: BorderRadius.lg,
+    padding: 32,
+    borderRadius: 24,
     alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   emptyIcon: {
     width: 100,

@@ -286,8 +286,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
+    padding: 16,
+    borderRadius: 14,
   },
   languageContent: {
     flexDirection: "row",
