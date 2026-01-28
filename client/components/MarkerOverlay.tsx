@@ -1,6 +1,6 @@
-import React, { useCallback } from "react";
-import { StyleSheet, View, Pressable } from "react-native";
-import Svg, { Circle, G, Text as SvgText } from "react-native-svg";
+import React from "react";
+import { StyleSheet, View } from "react-native";
+import Svg, { Circle, Text as SvgText, Path } from "react-native-svg";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -12,13 +12,14 @@ import {
 } from "react-native-gesture-handler";
 import { scheduleOnRN } from "@/utils/worklets";
 import type { Marker } from "@/lib/data";
-import { getElementType, ELEMENT_TYPES } from "@/lib/data";
+import { getElementType } from "@/lib/data";
 import { Colors, SystemColors } from "@/constants/theme";
 
 interface MarkerOverlayProps {
   markers: Marker[];
   containerWidth: number;
   containerHeight: number;
+  zoomScale: number;
   selectedMarkerId?: string;
   onMarkerPress?: (marker: Marker) => void;
   onMarkerLongPress?: (marker: Marker) => void;
@@ -27,26 +28,25 @@ interface MarkerOverlayProps {
   showPlanned?: boolean;
 }
 
-const MARKER_RADIUS = 14;
-const SELECTED_MARKER_RADIUS = 18;
+const MARKER_SIZE = 28;
+const PIN_HEIGHT = 36;
 
 const getSystemColor = (elementTypeCode: string): string => {
   const elementType = getElementType(elementTypeCode);
   if (!elementType) return "#6B7280";
-
   return SystemColors[elementType.system] || "#6B7280";
 };
 
 const getStatusOpacity = (statusCode: string): number => {
   switch (statusCode) {
     case "planned":
-      return 0.5;
+      return 0.6;
     case "completed":
       return 1.0;
     case "issue":
       return 1.0;
     default:
-      return 0.75;
+      return 0.8;
   }
 };
 
@@ -56,11 +56,12 @@ const getStatusStroke = (statusCode: string): string => {
   return "transparent";
 };
 
-interface MarkerDotProps {
+interface MarkerPinProps {
   marker: Marker;
   x: number;
   y: number;
   isSelected: boolean;
+  inverseScale: number;
   onPress?: () => void;
   onLongPress?: () => void;
   onMove?: (newX: number, newY: number) => void;
@@ -70,14 +71,12 @@ interface MarkerDotProps {
   showPlanned?: boolean;
 }
 
-const PLANNED_INDICATOR_COLOR = "#3B82F6";
-const ACTUAL_INDICATOR_COLOR = "#F59E0B";
-
-function MarkerDot({
+function MarkerPin({
   marker,
   x,
   y,
   isSelected,
+  inverseScale,
   onPress,
   onLongPress,
   onMove,
@@ -85,7 +84,7 @@ function MarkerDot({
   containerWidth,
   containerHeight,
   showPlanned,
-}: MarkerDotProps) {
+}: MarkerPinProps) {
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const isDragging = useSharedValue(false);
@@ -93,7 +92,10 @@ function MarkerDot({
   const color = getSystemColor(marker.elementTypeCode);
   const opacity = getStatusOpacity(marker.statusCode);
   const strokeColor = getStatusStroke(marker.statusCode);
-  const radius = isSelected ? SELECTED_MARKER_RADIUS : MARKER_RADIUS;
+  const shortCode = marker.codeHuman.slice(-3);
+
+  const size = isSelected ? MARKER_SIZE + 6 : MARKER_SIZE;
+  const height = isSelected ? PIN_HEIGHT + 6 : PIN_HEIGHT;
 
   const panGesture = Gesture.Pan()
     .enabled(isEditMode === true)
@@ -101,8 +103,8 @@ function MarkerDot({
       isDragging.value = true;
     })
     .onUpdate((event) => {
-      translateX.value = event.translationX;
-      translateY.value = event.translationY;
+      translateX.value = event.translationX * inverseScale;
+      translateY.value = event.translationY * inverseScale;
     })
     .onEnd(() => {
       isDragging.value = false;
@@ -140,66 +142,69 @@ function MarkerDot({
     transform: [
       { translateX: translateX.value },
       { translateY: translateY.value },
-      { scale: isDragging.value ? 1.2 : 1 },
+      { scale: isDragging.value ? 1.15 : 1 },
     ],
   }));
-
-  const elementType = getElementType(marker.elementTypeCode);
-  const shortCode = marker.codeHuman.slice(-3);
 
   return (
     <GestureDetector gesture={composedGesture}>
       <Animated.View
         style={[
           styles.markerContainer,
-          { left: x - radius, top: y - radius },
+          {
+            left: x,
+            top: y,
+            transform: [
+              { translateX: -size / 2 },
+              { translateY: -height },
+              { scale: inverseScale },
+            ],
+          },
           animatedStyle,
         ]}
       >
-        <Svg width={radius * 2} height={radius * 2}>
-          <Circle
-            cx={radius}
-            cy={radius}
-            r={radius - 2}
+        <Svg width={size} height={height} viewBox={`0 0 ${size} ${height}`}>
+          <Path
+            d={`M${size / 2} ${height} 
+               L${size * 0.35} ${size * 0.85} 
+               A${size / 2 - 1} ${size / 2 - 1} 0 1 1 ${size * 0.65} ${size * 0.85} 
+               Z`}
             fill={color}
             fillOpacity={opacity}
-            stroke={strokeColor}
-            strokeWidth={strokeColor === "transparent" ? 0 : 2}
+            stroke={isSelected ? Colors.light.accent : strokeColor}
+            strokeWidth={isSelected ? 3 : strokeColor === "transparent" ? 0 : 2}
           />
-          {showPlanned !== undefined ? (
-            <Circle
-              cx={radius}
-              cy={radius}
-              r={radius + 1}
-              fill="none"
-              stroke={showPlanned ? PLANNED_INDICATOR_COLOR : ACTUAL_INDICATOR_COLOR}
-              strokeWidth={2}
-              strokeDasharray={showPlanned ? "4,2" : undefined}
-            />
-          ) : null}
-          {isSelected ? (
-            <Circle
-              cx={radius}
-              cy={radius}
-              r={radius - 1}
-              fill="none"
-              stroke={Colors.light.accent}
-              strokeWidth={3}
-            />
-          ) : null}
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={size / 2 - 6}
+            fill="rgba(255,255,255,0.9)"
+          />
           <SvgText
-            x={radius}
-            y={radius + 4}
+            x={size / 2}
+            y={size / 2 + 4}
             fontSize={10}
             fontWeight="bold"
-            fill="white"
+            fill={color}
             textAnchor="middle"
           >
             {shortCode}
           </SvgText>
         </Svg>
         {marker.deviationFlag ? (
-          <View style={styles.deviationBadge} />
+          <View style={[styles.deviationBadge, { right: -2, top: -2 }]} />
+        ) : null}
+        {showPlanned !== undefined ? (
+          <View
+            style={[
+              styles.modeIndicator,
+              {
+                backgroundColor: showPlanned ? "#3B82F6" : "#F59E0B",
+                left: -4,
+                top: 2,
+              },
+            ]}
+          />
         ) : null}
       </Animated.View>
     </GestureDetector>
@@ -210,6 +215,7 @@ export function MarkerOverlay({
   markers,
   containerWidth,
   containerHeight,
+  zoomScale,
   selectedMarkerId,
   onMarkerPress,
   onMarkerLongPress,
@@ -217,6 +223,8 @@ export function MarkerOverlay({
   isEditMode,
   showPlanned,
 }: MarkerOverlayProps) {
+  const inverseScale = Math.max(0.5, Math.min(1.5, 1 / zoomScale));
+
   return (
     <View
       style={[
@@ -232,12 +240,13 @@ export function MarkerOverlay({
         const pixelY = displayY * containerHeight;
 
         return (
-          <MarkerDot
+          <MarkerPin
             key={marker.id}
             marker={marker}
             x={pixelX}
             y={pixelY}
             isSelected={marker.id === selectedMarkerId}
+            inverseScale={inverseScale}
             onPress={() => onMarkerPress?.(marker)}
             onLongPress={() => onMarkerLongPress?.(marker)}
             onMove={
@@ -267,13 +276,19 @@ const styles = StyleSheet.create({
   },
   deviationBadge: {
     position: "absolute",
-    top: -2,
-    right: -2,
     width: 10,
     height: 10,
     borderRadius: 5,
     backgroundColor: Colors.light.warning,
     borderWidth: 2,
+    borderColor: "white",
+  },
+  modeIndicator: {
+    position: "absolute",
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1,
     borderColor: "white",
   },
 });

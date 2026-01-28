@@ -78,6 +78,7 @@ export default function PlanViewerScreen() {
   const [radialMenuVisible, setRadialMenuVisible] = useState(false);
   const [radialMenuPosition, setRadialMenuPosition] = useState({ x: 0, y: 0 });
   const [pendingMarkerPosition, setPendingMarkerPosition] = useState({ x: 0, y: 0 });
+  const [currentZoom, setCurrentZoom] = useState(1);
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -337,6 +338,7 @@ export default function PlanViewerScreen() {
         savedScale.value = 1;
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
+        runOnJS(setCurrentZoom)(1);
       } else {
         savedScale.value = scale.value;
         const clamped = clampTranslation(translateX.value, translateY.value, scale.value);
@@ -344,6 +346,7 @@ export default function PlanViewerScreen() {
         translateY.value = withSpring(clamped.y);
         savedTranslateX.value = clamped.x;
         savedTranslateY.value = clamped.y;
+        runOnJS(setCurrentZoom)(scale.value);
       }
     });
 
@@ -376,6 +379,7 @@ export default function PlanViewerScreen() {
         savedScale.value = 1;
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
+        runOnJS(setCurrentZoom)(1);
       } else {
         const oldScale = scale.value;
         const newScale = 2.5;
@@ -389,6 +393,7 @@ export default function PlanViewerScreen() {
         savedScale.value = newScale;
         savedTranslateX.value = clamped.x;
         savedTranslateY.value = clamped.y;
+        runOnJS(setCurrentZoom)(newScale);
       }
     });
 
@@ -484,6 +489,7 @@ export default function PlanViewerScreen() {
                   markers={displayMarkers}
                   containerWidth={planWidth}
                   containerHeight={planHeight}
+                  zoomScale={currentZoom}
                   selectedMarkerId={selectedMarkerId}
                   onMarkerPress={handleMarkerPress}
                   onMarkerLongPress={handleMarkerLongPress}
