@@ -1,15 +1,187 @@
-import * as SQLite from "expo-sqlite";
+import { Platform } from "react-native";
 
-let db: SQLite.SQLiteDatabase | null = null;
+interface SQLiteDatabase {
+  execAsync: (sql: string) => Promise<void>;
+  getAllAsync: <T>(sql: string, params?: unknown[]) => Promise<T[]>;
+  getFirstAsync: <T>(sql: string, params?: unknown[]) => Promise<T | null>;
+  runAsync: (sql: string, params?: unknown[]) => Promise<{ changes: number; lastInsertRowId: number }>;
+  closeAsync: () => Promise<void>;
+}
 
-export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
+let db: SQLiteDatabase | null = null;
+
+class WebMemoryDatabase implements SQLiteDatabase {
+  private tables: Map<string, Map<string, Record<string, unknown>>> = new Map();
+  private initialized = false;
+
+  async execAsync(_sql: string): Promise<void> {
+    this.initialized = true;
+  }
+
+  async getAllAsync<T>(sql: string, params?: unknown[]): Promise<T[]> {
+    const match = sql.match(/FROM\s+(\w+)/i);
+    if (!match) return [];
+    const tableName = match[1].toLowerCase();
+    const table = this.tables.get(tableName);
+    if (!table) return [];
+    
+    let results = Array.from(table.values());
+    
+    if (params && params.length > 0 && sql.includes("WHERE")) {
+      const whereClause = sql.slice(sql.toLowerCase().indexOf("where") + 5);
+      const conditions = whereClause.split(/\bAND\b/i);
+      let paramIndex = 0;
+      
+      for (const condition of conditions) {
+        const colMatch = condition.match(/(\w+)\s*=\s*\?/i);
+        if (colMatch && paramIndex < params.length) {
+          const column = colMatch[1].toLowerCase();
+          const value = params[paramIndex];
+          results = results.filter(row => row[column] === value);
+          paramIndex++;
+        }
+      }
+    }
+    
+    return results as T[];
+  }
+
+  async getFirstAsync<T>(sql: string, params?: unknown[]): Promise<T | null> {
+    const results = await this.getAllAsync<T>(sql, params);
+    return results[0] || null;
+  }
+
+  async runAsync(sql: string, params?: unknown[]): Promise<{ changes: number; lastInsertRowId: number }> {
+    const insertMatch = sql.match(/INSERT INTO\s+(\w+)/i);
+    if (insertMatch && params) {
+      const tableName = insertMatch[1].toLowerCase();
+      if (!this.tables.has(tableName)) {
+        this.tables.set(tableName, new Map());
+      }
+      const table = this.tables.get(tableName)!;
+      const id = params[0] as string;
+      
+      const columnMatch = sql.match(/\(([^)]+)\)/);
+      if (columnMatch) {
+        const columns = columnMatch[1].split(",").map(c => c.trim().toLowerCase());
+        const row: Record<string, unknown> = {};
+        columns.forEach((col, i) => {
+          row[col] = params[i];
+        });
+        table.set(id, row);
+      }
+      return { changes: 1, lastInsertRowId: table.size };
+    }
+
+    const updateMatch = sql.match(/UPDATE\s+(\w+)\s+SET/i);
+    if (updateMatch && params) {
+      const tableName = updateMatch[1].toLowerCase();
+      const table = this.tables.get(tableName);
+      if (table) {
+        const whereMatch = sql.match(/WHERE\s+id\s*=\s*\?/i);
+        if (whereMatch) {
+          const id = params[params.length - 1] as string;
+          const existing = table.get(id);
+          if (existing) {
+            const setMatch = sql.match(/SET\s+(.+?)\s+WHERE/i);
+            if (setMatch) {
+              const setParts = setMatch[1].split(",");
+              let paramIndex = 0;
+              setParts.forEach(part => {
+                const colMatch = part.trim().match(/(\w+)\s*=/i);
+                if (colMatch) {
+                  existing[colMatch[1].toLowerCase()] = params[paramIndex];
+                  paramIndex++;
+                }
+              });
+            }
+            return { changes: 1, lastInsertRowId: 0 };
+          }
+        }
+      }
+    }
+
+    const deleteMatch = sql.match(/DELETE FROM\s+(\w+)/i);
+    if (deleteMatch && params) {
+      const tableName = deleteMatch[1].toLowerCase();
+      const table = this.tables.get(tableName);
+      if (table) {
+        const id = params[0] as string;
+        const deleted = table.delete(id);
+        return { changes: deleted ? 1 : 0, lastInsertRowId: 0 };
+      }
+    }
+
+    return { changes: 0, lastInsertRowId: 0 };
+  }
+
+  async closeAsync(): Promise<void> {
+    this.tables.clear();
+    this.initialized = false;
+  }
+
+  clearAll(): void {
+    this.tables.clear();
+  }
+
+  getDataCounts(): { plans: number; markers: number } {
+    return {
+      plans: this.tables.get("plans")?.size || 0,
+      markers: this.tables.get("markers")?.size || 0,
+    };
+  }
+}
+
+let webDb: WebMemoryDatabase | null = null;
+
+type SQLiteBindValue = string | number | null | boolean | Uint8Array;
+
+class NativeDatabaseWrapper implements SQLiteDatabase {
+  constructor(private nativeDb: Awaited<ReturnType<typeof import("expo-sqlite").openDatabaseAsync>>) {}
+  
+  async execAsync(sql: string): Promise<void> {
+    await this.nativeDb.execAsync(sql);
+  }
+  
+  async getAllAsync<T>(sql: string, params?: unknown[]): Promise<T[]> {
+    return this.nativeDb.getAllAsync<T>(sql, (params || []) as SQLiteBindValue[]);
+  }
+  
+  async getFirstAsync<T>(sql: string, params?: unknown[]): Promise<T | null> {
+    return this.nativeDb.getFirstAsync<T>(sql, (params || []) as SQLiteBindValue[]);
+  }
+  
+  async runAsync(sql: string, params?: unknown[]): Promise<{ changes: number; lastInsertRowId: number }> {
+    const result = await this.nativeDb.runAsync(sql, (params || []) as SQLiteBindValue[]);
+    return { changes: result.changes, lastInsertRowId: result.lastInsertRowId };
+  }
+  
+  async closeAsync(): Promise<void> {
+    await this.nativeDb.closeAsync();
+  }
+}
+
+export const getDatabase = async (): Promise<SQLiteDatabase> => {
   if (db) return db;
-  db = await SQLite.openDatabaseAsync("electroplan.db");
-  await initDatabase(db);
+  
+  if (Platform.OS === "web") {
+    if (!webDb) {
+      webDb = new WebMemoryDatabase();
+      await webDb.execAsync("");
+    }
+    db = webDb;
+    return db;
+  }
+  
+  const SQLite = await import("expo-sqlite");
+  const nativeDb = await SQLite.openDatabaseAsync("electroplan.db");
+  const wrapper = new NativeDatabaseWrapper(nativeDb);
+  await initDatabase(wrapper);
+  db = wrapper;
   return db;
 };
 
-const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
+const initDatabase = async (database: SQLiteDatabase): Promise<void> => {
   await database.execAsync(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;

@@ -137,27 +137,46 @@ export default function PlansScreen() {
     
     setIsLoading(true);
     try {
-      await plansService.create({
+      const plan1 = await plansService.create({
         projectId: activeProjectId,
         name: "Ground Floor - Main Building",
         floorName: "Ground Floor",
         revision: 1,
         pageCount: 1,
       });
-      await plansService.create({
+      const plan2 = await plansService.create({
         projectId: activeProjectId,
         name: "First Floor - Main Building",
         floorName: "1st Floor",
         revision: 1,
         pageCount: 1,
       });
-      await plansService.create({
+      const plan3 = await plansService.create({
         projectId: activeProjectId,
         name: "Second Floor - Main Building",
         floorName: "2nd Floor",
         revision: 1,
         pageCount: 1,
       });
+      
+      const demoMarkers = [
+        { planSheetId: plan1.id, elementTypeCode: "outlet_single", x: 0.15, y: 0.25, statusCode: "completed", codeHuman: "P-001", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan1.id, elementTypeCode: "outlet_double", x: 0.35, y: 0.30, statusCode: "installed", codeHuman: "P-002", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan1.id, elementTypeCode: "switch_single", x: 0.55, y: 0.20, statusCode: "mounted", codeHuman: "P-003", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan1.id, elementTypeCode: "data_outlet", x: 0.70, y: 0.40, statusCode: "cable_done", codeHuman: "L-001", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan1.id, elementTypeCode: "camera_dome", x: 0.80, y: 0.15, statusCode: "mounted", codeHuman: "C-001", pageIndex: 0, deviationFlag: true, deviationNote: "Moved 50cm from original position due to beam obstruction" },
+        { planSheetId: plan2.id, elementTypeCode: "outlet_single", x: 0.20, y: 0.35, statusCode: "planned", codeHuman: "P-101", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan2.id, elementTypeCode: "wifi_ap", x: 0.50, y: 0.50, statusCode: "installed", codeHuman: "W-001", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan2.id, elementTypeCode: "smoke_detector", x: 0.30, y: 0.60, statusCode: "completed", codeHuman: "A-001", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan3.id, elementTypeCode: "distribution_board", x: 0.10, y: 0.10, statusCode: "completed", codeHuman: "DB-001", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan3.id, elementTypeCode: "outlet_triple", x: 0.45, y: 0.70, statusCode: "installed", codeHuman: "P-201", pageIndex: 0, deviationFlag: false },
+        { planSheetId: plan3.id, elementTypeCode: "camera_bullet", x: 0.85, y: 0.25, statusCode: "planned", codeHuman: "C-101", pageIndex: 0, deviationFlag: false },
+      ];
+      
+      for (const marker of demoMarkers) {
+        await markersService.create(marker);
+      }
+      
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await loadData();
     } catch (error) {

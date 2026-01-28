@@ -109,6 +109,43 @@ export default function PlanViewerScreen() {
   const planWidth = SCREEN_WIDTH - 32;
   const planHeight = planWidth * PLAN_ASPECT_RATIO;
 
+  const handleSharePlan = useCallback(async () => {
+    if (!planViewRef.current || isSharing) return;
+    
+    setIsSharing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (!isAvailable) {
+        if (Platform.OS === "web") {
+          Alert.alert(t("share.unavailable"), t("share.webUnavailable"));
+        }
+        setIsSharing(false);
+        return;
+      }
+
+      const uri = await captureRef(planViewRef, {
+        format: "png",
+        quality: 0.9,
+        result: "tmpfile",
+      });
+
+      await Sharing.shareAsync(uri, {
+        mimeType: "image/png",
+        dialogTitle: plan?.name || t("plan.share"),
+        UTI: "public.png",
+      });
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Share failed:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsSharing(false);
+    }
+  }, [isSharing, plan]);
+
   useLayoutEffect(() => {
     if (plan) {
       navigation.setOptions({
@@ -203,6 +240,19 @@ export default function PlanViewerScreen() {
     savedScale.value = 1;
     savedTranslateX.value = 0;
     savedTranslateY.value = 0;
+  }, []);
+
+  const toggleMarkerSelection = useCallback((markerId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMarkerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(markerId)) {
+        next.delete(markerId);
+      } else {
+        next.add(markerId);
+      }
+      return next;
+    });
   }, []);
 
   const handleMarkerPress = useCallback((marker: Marker) => {
@@ -340,43 +390,6 @@ export default function PlanViewerScreen() {
     setRadialMenuVisible(false);
   }, []);
 
-  const handleSharePlan = useCallback(async () => {
-    if (!planViewRef.current || isSharing) return;
-    
-    setIsSharing(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    try {
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (!isAvailable) {
-        if (Platform.OS === "web") {
-          Alert.alert(t("share.unavailable"), t("share.webUnavailable"));
-        }
-        setIsSharing(false);
-        return;
-      }
-
-      const uri = await captureRef(planViewRef, {
-        format: "png",
-        quality: 0.9,
-        result: "tmpfile",
-      });
-
-      await Sharing.shareAsync(uri, {
-        mimeType: "image/png",
-        dialogTitle: plan?.name || t("plan.share"),
-        UTI: "public.png",
-      });
-
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (error) {
-      console.error("Share failed:", error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsSharing(false);
-    }
-  }, [plan, isSharing]);
-
   const toggleEditMode = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsEditMode((prev) => !prev);
@@ -405,18 +418,23 @@ export default function PlanViewerScreen() {
     });
   }, []);
 
-  const toggleMarkerSelection = useCallback((markerId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedMarkerIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(markerId)) {
-        next.delete(markerId);
-      } else {
-        next.add(markerId);
-      }
-      return next;
-    });
-  }, []);
+  const pageMarkers = markers.filter((m) => m.pageIndex === currentPageIndex);
+  
+  const displayMarkers = pageMarkers.filter((m) => {
+    const elementType = getElementType(m.elementTypeCode);
+    const system = elementType?.system || "GEN";
+    
+    if (!activeSystems.includes(system)) return false;
+    if (!activeStatuses.includes(m.statusCode)) return false;
+    if (showDeviationsOnly && !m.deviationFlag) return false;
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      const matchesCode = m.codeHuman.toLowerCase().includes(query);
+      const matchesNotes = m.notes?.toLowerCase().includes(query);
+      if (!matchesCode && !matchesNotes) return false;
+    }
+    return true;
+  });
 
   const selectAllVisible = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -451,24 +469,6 @@ export default function PlanViewerScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   }, [selectedMarkerIds]);
-
-  const pageMarkers = markers.filter((m) => m.pageIndex === currentPageIndex);
-  
-  const displayMarkers = pageMarkers.filter((m) => {
-    const elementType = getElementType(m.elementTypeCode);
-    const system = elementType?.system || "GEN";
-    
-    if (!activeSystems.includes(system)) return false;
-    if (!activeStatuses.includes(m.statusCode)) return false;
-    if (showDeviationsOnly && !m.deviationFlag) return false;
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      const matchesCode = m.codeHuman.toLowerCase().includes(query);
-      const matchesNotes = m.notes?.toLowerCase().includes(query);
-      if (!matchesCode && !matchesNotes) return false;
-    }
-    return true;
-  });
 
   const handleSystemToggle = useCallback((system: SystemCode) => {
     setActiveSystems((prev) =>
