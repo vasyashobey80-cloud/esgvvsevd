@@ -94,6 +94,8 @@ export default function PlanViewerScreen() {
   const [showDeviationsOnly, setShowDeviationsOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+  const [selectedMarkerIds, setSelectedMarkerIds] = useState<Set<string>>(new Set());
 
   const planViewRef = useRef<View>(null);
 
@@ -205,9 +207,15 @@ export default function PlanViewerScreen() {
 
   const handleMarkerPress = useCallback((marker: Marker) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    
+    if (isMultiSelectMode) {
+      toggleMarkerSelection(marker.id);
+      return;
+    }
+    
     setSelectedMarkerId(marker.id);
     navigation.navigate("MarkerDetails", { markerId: marker.id, planId });
-  }, [navigation, planId]);
+  }, [navigation, planId, isMultiSelectMode, toggleMarkerSelection]);
 
   const handleMarkerLongPress = useCallback((marker: Marker) => {
     if (showPlanned) return;
@@ -386,6 +394,63 @@ export default function PlanViewerScreen() {
     setShowPlanned((prev) => !prev);
     if (isEditMode) setIsEditMode(false);
   }, [isEditMode]);
+
+  const toggleMultiSelectMode = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsMultiSelectMode((prev) => {
+      if (prev) {
+        setSelectedMarkerIds(new Set());
+      }
+      return !prev;
+    });
+  }, []);
+
+  const toggleMarkerSelection = useCallback((markerId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMarkerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(markerId)) {
+        next.delete(markerId);
+      } else {
+        next.add(markerId);
+      }
+      return next;
+    });
+  }, []);
+
+  const selectAllVisible = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMarkerIds(new Set(displayMarkers.map((m) => m.id)));
+  }, [displayMarkers]);
+
+  const clearSelection = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMarkerIds(new Set());
+  }, []);
+
+  const handleBatchStatusChange = useCallback(async (newStatus: string) => {
+    if (selectedMarkerIds.size === 0) return;
+    
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    
+    const updatePromises = Array.from(selectedMarkerIds).map((id) =>
+      markersService.update(id, { statusCode: newStatus })
+    );
+    
+    try {
+      await Promise.all(updatePromises);
+      setMarkers((prev) =>
+        prev.map((m) =>
+          selectedMarkerIds.has(m.id) ? { ...m, statusCode: newStatus } : m
+        )
+      );
+      setSelectedMarkerIds(new Set());
+      setIsMultiSelectMode(false);
+    } catch (error) {
+      console.error("Batch status update failed:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+  }, [selectedMarkerIds]);
 
   const pageMarkers = markers.filter((m) => m.pageIndex === currentPageIndex);
   
@@ -626,6 +691,8 @@ export default function PlanViewerScreen() {
                   containerHeight={planHeight}
                   zoomScale={currentZoom}
                   selectedMarkerId={selectedMarkerId}
+                  selectedMarkerIds={selectedMarkerIds}
+                  isMultiSelectMode={isMultiSelectMode}
                   onMarkerPress={handleMarkerPress}
                   onMarkerLongPress={handleMarkerLongPress}
                   onMarkerMove={handleMarkerMove}
@@ -660,6 +727,12 @@ export default function PlanViewerScreen() {
               >
                 <Feather name="copy" size={20} color={isCopyMode ? Colors.light.accent : theme.textSecondary} />
               </Pressable>
+              <Pressable 
+                style={[styles.actionButton, isMultiSelectMode && styles.actionButtonActive]} 
+                onPress={toggleMultiSelectMode}
+              >
+                <Feather name="check-square" size={20} color={isMultiSelectMode ? Colors.light.accent : theme.textSecondary} />
+              </Pressable>
               <Pressable style={styles.fabButton}>
                 <Feather name="chevron-up" size={24} color="#fff" />
               </Pressable>
@@ -667,13 +740,48 @@ export default function PlanViewerScreen() {
           </View>
         </View>
 
-        {isCopyMode && (
+        {isMultiSelectMode && (
+          <View style={[styles.multiSelectBar, { backgroundColor: theme.backgroundDefault, bottom: insets.bottom + 70 }]}>
+            <View style={styles.multiSelectInfo}>
+              <ThemedText style={[styles.multiSelectCount, { color: Colors.light.accent }]}>
+                {selectedMarkerIds.size}
+              </ThemedText>
+              <ThemedText style={{ color: theme.textSecondary, fontSize: 12 }}>
+                {t("plan.selected")}
+              </ThemedText>
+            </View>
+            <View style={styles.multiSelectActions}>
+              <Pressable 
+                style={[styles.multiSelectButton, { opacity: selectedMarkerIds.size === 0 ? 0.5 : 1 }]}
+                onPress={() => handleBatchStatusChange("completed")}
+                disabled={selectedMarkerIds.size === 0}
+              >
+                <Feather name="check" size={16} color={Colors.light.success} />
+              </Pressable>
+              <Pressable 
+                style={[styles.multiSelectButton, { opacity: selectedMarkerIds.size === 0 ? 0.5 : 1 }]}
+                onPress={() => handleBatchStatusChange("in_progress")}
+                disabled={selectedMarkerIds.size === 0}
+              >
+                <Feather name="clock" size={16} color={Colors.light.warning} />
+              </Pressable>
+              <Pressable style={styles.multiSelectButton} onPress={selectAllVisible}>
+                <Feather name="check-circle" size={16} color={theme.text} />
+              </Pressable>
+              <Pressable style={styles.multiSelectButton} onPress={clearSelection}>
+                <Feather name="x" size={16} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {isCopyMode && !isMultiSelectMode ? (
           <View style={[styles.copyHint, { backgroundColor: theme.backgroundDefault, bottom: insets.bottom + 70 }]}>
             <ThemedText style={{ color: theme.textSecondary, fontSize: 12 }}>
               {selectedMarkerId ? t("plan.copyHint") : t("plan.selectToCopy")}
             </ThemedText>
           </View>
-        )}
+        ) : null}
 
         <RadialMenu
           visible={radialMenuVisible}
@@ -802,6 +910,43 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
+  },
+  multiSelectBar: {
+    position: "absolute",
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
+    gap: Spacing.lg,
+  },
+  multiSelectInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  multiSelectCount: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  multiSelectActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  multiSelectButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(0,0,0,0.05)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   offlineBadge: {
     position: "absolute",

@@ -20,6 +20,8 @@ interface MarkerOverlayProps {
   containerHeight: number;
   zoomScale: number;
   selectedMarkerId?: string;
+  selectedMarkerIds?: Set<string>;
+  isMultiSelectMode?: boolean;
   onMarkerPress?: (marker: Marker) => void;
   onMarkerLongPress?: (marker: Marker) => void;
   onMarkerMove?: (markerId: string, x: number, y: number) => void;
@@ -44,6 +46,7 @@ interface MarkerTagProps {
   x: number;
   y: number;
   isSelected: boolean;
+  isMultiSelected?: boolean;
   inverseScale: number;
   onPress?: () => void;
   onLongPress?: () => void;
@@ -58,6 +61,7 @@ function MarkerTag({
   x,
   y,
   isSelected,
+  isMultiSelected,
   inverseScale,
   onPress,
   onLongPress,
@@ -138,8 +142,8 @@ function MarkerTag({
               { scale: inverseScale },
             ],
             backgroundColor: color,
-            borderColor: isSelected ? Colors.light.accent : borderColor,
-            borderWidth: isSelected ? 2 : borderColor !== "transparent" ? 1.5 : 0,
+            borderColor: isMultiSelected ? Colors.light.accent : isSelected ? Colors.light.accent : borderColor,
+            borderWidth: isMultiSelected ? 2.5 : isSelected ? 2 : borderColor !== "transparent" ? 1.5 : 0,
           },
           animatedStyle,
         ]}
@@ -149,6 +153,11 @@ function MarkerTag({
         </Text>
         {marker.deviationFlag ? (
           <View style={styles.deviationDot} />
+        ) : null}
+        {isMultiSelected ? (
+          <View style={styles.multiSelectCheck}>
+            <Text style={styles.checkmark}>✓</Text>
+          </View>
         ) : null}
       </Animated.View>
     </GestureDetector>
@@ -161,6 +170,8 @@ export function MarkerOverlay({
   containerHeight,
   zoomScale,
   selectedMarkerId,
+  selectedMarkerIds,
+  isMultiSelectMode,
   onMarkerPress,
   onMarkerLongPress,
   onMarkerMove,
@@ -190,6 +201,7 @@ export function MarkerOverlay({
             x={pixelX}
             y={pixelY}
             isSelected={marker.id === selectedMarkerId}
+            isMultiSelected={isMultiSelectMode && selectedMarkerIds?.has(marker.id)}
             inverseScale={inverseScale}
             onPress={() => onMarkerPress?.(marker)}
             onLongPress={() => onMarkerLongPress?.(marker)}
@@ -244,5 +256,23 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.warning,
     borderWidth: 1.5,
     borderColor: "white",
+  },
+  multiSelectCheck: {
+    position: "absolute",
+    top: -6,
+    left: -6,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Colors.light.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "white",
+  },
+  checkmark: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
   },
 });
