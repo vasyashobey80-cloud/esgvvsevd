@@ -445,14 +445,10 @@ export default function PlanViewerScreen() {
                   markers={displayMarkers}
                   containerWidth={planWidth}
                   containerHeight={planHeight}
-                  scale={scale.value}
-                  offsetX={translateX.value}
-                  offsetY={translateY.value}
                   selectedMarkerId={selectedMarkerId}
                   onMarkerPress={handleMarkerPress}
                   onMarkerLongPress={handleMarkerLongPress}
                   onMarkerMove={handleMarkerMove}
-                  onEmptyPress={handleEmptyPress}
                   isEditMode={isEditMode && !showPlanned}
                   showPlanned={showPlanned}
                 />

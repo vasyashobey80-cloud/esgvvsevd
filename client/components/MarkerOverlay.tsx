@@ -19,14 +19,10 @@ interface MarkerOverlayProps {
   markers: Marker[];
   containerWidth: number;
   containerHeight: number;
-  scale: number;
-  offsetX: number;
-  offsetY: number;
   selectedMarkerId?: string;
   onMarkerPress?: (marker: Marker) => void;
   onMarkerLongPress?: (marker: Marker) => void;
   onMarkerMove?: (markerId: string, x: number, y: number) => void;
-  onEmptyPress?: (x: number, y: number) => void;
   isEditMode?: boolean;
   showPlanned?: boolean;
 }
@@ -214,41 +210,26 @@ export function MarkerOverlay({
   markers,
   containerWidth,
   containerHeight,
-  scale,
-  offsetX,
-  offsetY,
   selectedMarkerId,
   onMarkerPress,
   onMarkerLongPress,
   onMarkerMove,
-  onEmptyPress,
   isEditMode,
   showPlanned,
 }: MarkerOverlayProps) {
-  const handleBackgroundPress = useCallback(
-    (event: { nativeEvent: { locationX: number; locationY: number } }) => {
-      if (!onEmptyPress) return;
-      const { locationX, locationY } = event.nativeEvent;
-      const normalizedX = (locationX - offsetX) / (containerWidth * scale);
-      const normalizedY = (locationY - offsetY) / (containerHeight * scale);
-      if (normalizedX >= 0 && normalizedX <= 1 && normalizedY >= 0 && normalizedY <= 1) {
-        onEmptyPress(normalizedX, normalizedY);
-      }
-    },
-    [containerWidth, containerHeight, scale, offsetX, offsetY, onEmptyPress]
-  );
-
   return (
-    <Pressable
+    <View
       style={[
         styles.overlay,
-        { width: containerWidth * scale, height: containerHeight * scale },
+        { width: containerWidth, height: containerHeight },
       ]}
-      onPress={handleBackgroundPress}
+      pointerEvents="box-none"
     >
       {markers.map((marker) => {
-        const pixelX = marker.x * containerWidth * scale + offsetX;
-        const pixelY = marker.y * containerHeight * scale + offsetY;
+        const displayX = showPlanned ? (marker.plannedX ?? marker.x) : marker.x;
+        const displayY = showPlanned ? (marker.plannedY ?? marker.y) : marker.y;
+        const pixelX = displayX * containerWidth;
+        const pixelY = displayY * containerHeight;
 
         return (
           <MarkerDot
@@ -265,13 +246,13 @@ export function MarkerOverlay({
                 : undefined
             }
             isEditMode={isEditMode}
-            containerWidth={containerWidth * scale}
-            containerHeight={containerHeight * scale}
+            containerWidth={containerWidth}
+            containerHeight={containerHeight}
             showPlanned={showPlanned}
           />
         );
       })}
-    </Pressable>
+    </View>
   );
 }
 
