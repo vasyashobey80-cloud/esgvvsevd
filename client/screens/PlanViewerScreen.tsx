@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useLayoutEffect } from "react";
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import {
   StyleSheet,
   View,
@@ -12,10 +12,12 @@ import type { RouteProp } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  runOnJS,
 } from "react-native-reanimated";
 import {
   Gesture,
@@ -27,10 +29,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { MarkerOverlay } from "@/components/MarkerOverlay";
 import { RadialMenu } from "@/components/RadialMenu";
-import { PdfViewer } from "@/components/PdfViewer";
-import { ImagePlanViewer } from "@/components/ImagePlanViewer";
 import { OfflineBadge } from "@/components/OfflineBadge";
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { t } from "@/lib/i18n";
@@ -87,8 +86,8 @@ export default function PlanViewerScreen() {
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
 
-  const containerWidth = SCREEN_WIDTH;
-  const containerHeight = containerWidth * PLAN_ASPECT_RATIO;
+  const planWidth = SCREEN_WIDTH - 32;
+  const planHeight = planWidth * PLAN_ASPECT_RATIO;
 
   useLayoutEffect(() => {
     if (plan && project) {
@@ -108,7 +107,7 @@ export default function PlanViewerScreen() {
   }, [navigation, plan, project, theme]);
 
   useEffect(() => {
-    loadData();
+    loadPlanData();
   }, [planId]);
 
   useEffect(() => {
@@ -118,7 +117,7 @@ export default function PlanViewerScreen() {
     return () => unsubscribe();
   }, [planId]);
 
-  const loadData = async () => {
+  const loadPlanData = async () => {
     try {
       setLoading(true);
       const [planData, markersData] = await Promise.all([
@@ -164,9 +163,7 @@ export default function PlanViewerScreen() {
   }, [navigation, planId]);
 
   const handleMarkerLongPress = useCallback((marker: Marker) => {
-    if (showPlanned) {
-      return;
-    }
+    if (showPlanned) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setSelectedMarkerId(marker.id);
     setIsEditMode(true);
@@ -212,48 +209,76 @@ export default function PlanViewerScreen() {
   );
 
   const handleEmptyPress = useCallback(
-    (x: number, y: number) => {
+    (normalizedX: number, normalizedY: number) => {
+      if (isCopyMode && selectedMarkerId) {
+        handleCopyMarker(selectedMarkerId, normalizedX, normalizedY);
+        return;
+      }
+
       if (isEditMode) {
         setIsEditMode(false);
         setSelectedMarkerId(undefined);
-      } else if (showPlanned) {
         return;
-      } else if (isCopyMode && selectedMarkerId) {
-        handleCopyMarker(selectedMarkerId, x, y);
-      } else {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        navigation.navigate("AddMarker", { planId, x, y, pageIndex: currentPageIndex });
       }
+
+      setPendingMarkerPosition({ x: normalizedX, y: normalizedY });
+      const screenX = normalizedX * planWidth + 16;
+      const screenY = normalizedY * planHeight + insets.top + 60;
+      setRadialMenuPosition({ x: screenX, y: screenY });
+      setRadialMenuVisible(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     },
-    [isEditMode, isCopyMode, selectedMarkerId, handleCopyMarker, navigation, planId, currentPageIndex, showPlanned]
+    [isCopyMode, selectedMarkerId, isEditMode, handleCopyMarker, planWidth, planHeight, insets.top]
   );
 
-  const handleEmptyLongPress = useCallback(
-    (x: number, y: number, screenX: number, screenY: number) => {
-      if (showPlanned) {
-        return;
-      }
-      if (isFeatureEnabled("RADIAL_MENU_ENABLED")) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-        setPendingMarkerPosition({ x, y });
-        setRadialMenuPosition({ x: screenX, y: screenY });
-        setRadialMenuVisible(true);
-      }
+  const handleLongPress = useCallback(
+    (normalizedX: number, normalizedY: number, screenX: number, screenY: number) => {
+      if (showPlanned) return;
+      setPendingMarkerPosition({ x: normalizedX, y: normalizedY });
+      setRadialMenuPosition({ x: screenX, y: screenY });
+      setRadialMenuVisible(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     },
     [showPlanned]
   );
 
   const handleRadialMenuSelect = useCallback(
-    (system: SystemCode) => {
+    async (systemCode: SystemCode) => {
       setRadialMenuVisible(false);
-      navigation.navigate("AddMarker", {
-        planId,
-        x: pendingMarkerPosition.x,
-        y: pendingMarkerPosition.y,
-        pageIndex: currentPageIndex,
-      });
+      
+      const systemElementTypes: Record<SystemCode, string> = {
+        POWER: "outlet_single",
+        LAN: "lan_outlet",
+        WIFI: "wifi_ap",
+        CCTV: "camera_dome",
+        ALARM: "motion_sensor",
+        IPVD: "intercom_indoor",
+        AV: "speaker",
+        GEN: "junction_box",
+      };
+
+      const elementTypeCode = systemElementTypes[systemCode];
+      const codeHuman = generateCopyCodeHuman(elementTypeCode, markers);
+
+      try {
+        const newMarker = await markersService.create({
+          planSheetId: planId,
+          elementTypeCode,
+          x: pendingMarkerPosition.x,
+          y: pendingMarkerPosition.y,
+          pageIndex: currentPageIndex,
+          statusCode: "planned",
+          codeHuman,
+          deviationFlag: false,
+        });
+
+        setMarkers((prev) => [...prev, newMarker]);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (error) {
+        console.error("Failed to create marker:", error);
+      }
     },
-    [navigation, planId, pendingMarkerPosition, currentPageIndex]
+    [markers, planId, pendingMarkerPosition, currentPageIndex]
   );
 
   const handleRadialMenuClose = useCallback(() => {
@@ -263,45 +288,39 @@ export default function PlanViewerScreen() {
   const toggleEditMode = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsEditMode((prev) => !prev);
-    if (isEditMode) {
-      setSelectedMarkerId(undefined);
-    }
-    if (isCopyMode) {
-      setIsCopyMode(false);
-    }
-  }, [isEditMode, isCopyMode]);
+    if (isCopyMode) setIsCopyMode(false);
+  }, [isCopyMode]);
 
   const toggleCopyMode = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsCopyMode((prev) => !prev);
-    if (isEditMode) {
-      setIsEditMode(false);
-    }
+    if (isEditMode) setIsEditMode(false);
   }, [isEditMode]);
 
   const togglePlannedView = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setShowPlanned((prev) => !prev);
-  }, []);
+    if (isEditMode) setIsEditMode(false);
+  }, [isEditMode]);
 
-  const displayMarkers = showPlanned
-    ? markers.map((m) => ({
-        ...m,
-        x: m.plannedX ?? m.x,
-        y: m.plannedY ?? m.y,
-      }))
-    : markers;
+  const displayMarkers = markers.filter((m) => m.pageIndex === currentPageIndex);
 
   const pinchGesture = Gesture.Pinch()
     .onUpdate((event) => {
-      scale.value = Math.max(0.5, Math.min(4, savedScale.value * event.scale));
+      scale.value = Math.max(0.5, Math.min(5, savedScale.value * event.scale));
     })
     .onEnd(() => {
-      savedScale.value = scale.value;
+      if (scale.value < 1) {
+        scale.value = withSpring(1);
+        savedScale.value = 1;
+      } else {
+        savedScale.value = scale.value;
+      }
     });
 
   const panGesture = Gesture.Pan()
-    .minPointers(2)
+    .minPointers(1)
+    .maxPointers(2)
     .onUpdate((event) => {
       translateX.value = savedTranslateX.value + event.translationX;
       translateY.value = savedTranslateY.value + event.translationY;
@@ -313,8 +332,9 @@ export default function PlanViewerScreen() {
 
   const doubleTapGesture = Gesture.Tap()
     .numberOfTaps(2)
-    .onEnd(() => {
-      if (scale.value > 1) {
+    .onEnd((event) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (scale.value > 1.5) {
         scale.value = withSpring(1);
         translateX.value = withSpring(0);
         translateY.value = withSpring(0);
@@ -322,15 +342,48 @@ export default function PlanViewerScreen() {
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
       } else {
-        scale.value = withSpring(2);
-        savedScale.value = 2;
+        scale.value = withSpring(2.5);
+        savedScale.value = 2.5;
+        const offsetX = (SCREEN_WIDTH / 2 - event.x) * 1.5;
+        const offsetY = (SCREEN_HEIGHT / 2 - event.y) * 1.5;
+        translateX.value = withSpring(offsetX);
+        translateY.value = withSpring(offsetY);
+        savedTranslateX.value = offsetX;
+        savedTranslateY.value = offsetY;
       }
     });
 
-  const composedGesture = Gesture.Simultaneous(
-    pinchGesture,
-    panGesture,
-    doubleTapGesture
+  const handleTapCallback = useCallback((x: number, y: number) => {
+    const normalizedX = (x - 16) / planWidth;
+    const normalizedY = (y - 16) / planHeight;
+    if (normalizedX >= 0 && normalizedX <= 1 && normalizedY >= 0 && normalizedY <= 1) {
+      handleEmptyPress(normalizedX, normalizedY);
+    }
+  }, [planWidth, planHeight, handleEmptyPress]);
+
+  const handleLongPressCallback = useCallback((x: number, y: number, absX: number, absY: number) => {
+    const normalizedX = (x - 16) / planWidth;
+    const normalizedY = (y - 16) / planHeight;
+    if (normalizedX >= 0 && normalizedX <= 1 && normalizedY >= 0 && normalizedY <= 1) {
+      handleLongPress(normalizedX, normalizedY, absX, absY);
+    }
+  }, [planWidth, planHeight, handleLongPress]);
+
+  const singleTapGesture = Gesture.Tap()
+    .numberOfTaps(1)
+    .onEnd((event) => {
+      runOnJS(handleTapCallback)(event.x, event.y);
+    });
+
+  const longPressGesture = Gesture.LongPress()
+    .minDuration(400)
+    .onEnd((event) => {
+      runOnJS(handleLongPressCallback)(event.x, event.y, event.absoluteX, event.absoluteY);
+    });
+
+  const composedGesture = Gesture.Race(
+    Gesture.Simultaneous(pinchGesture, panGesture),
+    Gesture.Exclusive(doubleTapGesture, longPressGesture, singleTapGesture)
   );
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -344,7 +397,7 @@ export default function PlanViewerScreen() {
   if (loading) {
     return (
       <ThemedView style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={Colors.light.accent} />
+        <ActivityIndicator size="large" color={theme.accent} />
       </ThemedView>
     );
   }
@@ -357,69 +410,52 @@ export default function PlanViewerScreen() {
     );
   }
 
+  const planImageUri = plan.imageUri || plan.pdfUri;
+
   return (
     <GestureHandlerRootView style={styles.container}>
       <View style={styles.canvas}>
         <OfflineBadge style={styles.offlineBadge} />
+        
         <View style={styles.canvasArea}>
           <GestureDetector gesture={composedGesture}>
             <Animated.View style={[styles.planWrapper, animatedStyle]}>
-              <View style={styles.planFrame}>
-                <View
-                  style={[
-                    styles.planBackground,
-                    {
-                      width: containerWidth - 32,
-                      height: (containerWidth - 32) * PLAN_ASPECT_RATIO,
-                    },
-                  ]}
-                >
-                  {plan.imageUri ? (
-                    <View style={styles.imageContainer}>
-                      <Animated.Image
-                        source={{ uri: plan.imageUri }}
-                        style={styles.planImage}
-                        resizeMode="contain"
-                      />
-                    </View>
-                  ) : plan.pdfUri && isFeatureEnabled("PDF_VIEWER_ENABLED") ? (
-                    <PdfViewer
-                      uri={plan.pdfUri}
-                      initialPage={currentPageIndex}
-                      onPageChange={(page) => setCurrentPageIndex(page)}
-                      onTap={(x, y) => handleEmptyPress(x, y)}
-                    />
-                  ) : (
-                    <View style={styles.pdfPlaceholder}>
-                      <Feather name="file-text" size={64} color="#999" />
-                      <ThemedText style={[styles.pdfText, { color: "#666" }]}>
-                        {plan.name}
-                      </ThemedText>
-                      <ThemedText style={{ color: "#888" }}>
-                        {plan.floorName} - Rev {plan.revision}
-                      </ThemedText>
-                      <ThemedText style={{ color: "#888", marginTop: 8 }}>
-                        {t("plan.tapToAddMarkers")}
-                      </ThemedText>
-                    </View>
-                  )}
-
-                  <MarkerOverlay
-                    markers={displayMarkers}
-                    containerWidth={containerWidth - 32}
-                    containerHeight={(containerWidth - 32) * PLAN_ASPECT_RATIO}
-                    scale={scale.value}
-                    offsetX={translateX.value}
-                    offsetY={translateY.value}
-                    selectedMarkerId={selectedMarkerId}
-                    onMarkerPress={handleMarkerPress}
-                    onMarkerLongPress={handleMarkerLongPress}
-                    onMarkerMove={handleMarkerMove}
-                    onEmptyPress={handleEmptyPress}
-                    isEditMode={isEditMode && !showPlanned}
-                    showPlanned={showPlanned}
+              <View style={[styles.planFrame, { width: planWidth, height: planHeight }]}>
+                {planImageUri ? (
+                  <Image
+                    source={{ uri: planImageUri }}
+                    style={styles.planImage}
+                    contentFit="contain"
+                    transition={0}
+                    cachePolicy="memory-disk"
                   />
-                </View>
+                ) : (
+                  <View style={styles.placeholder}>
+                    <Feather name="image" size={64} color="#666" />
+                    <ThemedText style={styles.placeholderText}>
+                      {plan.name}
+                    </ThemedText>
+                    <ThemedText style={styles.placeholderSubtext}>
+                      {t("plan.tapToAddMarkers")}
+                    </ThemedText>
+                  </View>
+                )}
+                
+                <MarkerOverlay
+                  markers={displayMarkers}
+                  containerWidth={planWidth}
+                  containerHeight={planHeight}
+                  scale={scale.value}
+                  offsetX={translateX.value}
+                  offsetY={translateY.value}
+                  selectedMarkerId={selectedMarkerId}
+                  onMarkerPress={handleMarkerPress}
+                  onMarkerLongPress={handleMarkerLongPress}
+                  onMarkerMove={handleMarkerMove}
+                  onEmptyPress={handleEmptyPress}
+                  isEditMode={isEditMode && !showPlanned}
+                  showPlanned={showPlanned}
+                />
               </View>
             </Animated.View>
           </GestureDetector>
@@ -427,15 +463,8 @@ export default function PlanViewerScreen() {
 
         <View style={[styles.toolbar, { bottom: insets.bottom + Spacing.lg }]}>
           <View style={[styles.toolbarInner, { backgroundColor: theme.backgroundDefault }]}>
-            <Pressable
-              style={styles.toolbarButton}
-              onPress={resetView}
-            >
-              <Feather
-                name="maximize"
-                size={22}
-                color={theme.textSecondary}
-              />
+            <Pressable style={styles.toolbarButton} onPress={resetView}>
+              <Feather name="maximize" size={22} color={theme.textSecondary} />
             </Pressable>
             <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
             <Pressable
@@ -471,7 +500,7 @@ export default function PlanViewerScreen() {
               />
             </Pressable>
             <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
-            <ThemedText style={[styles.markerCount, { color: theme.textSecondary }]}>
+            <ThemedText style={[styles.modeLabel, { color: theme.textSecondary }]}>
               {showPlanned ? t("plan.planned") : t("plan.actual")}
             </ThemedText>
           </View>
@@ -527,33 +556,30 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 24,
     elevation: 16,
-  },
-  planBackground: {
-    position: "relative",
-    backgroundColor: "#fff",
-    borderRadius: 4,
     overflow: "hidden",
   },
-  imageContainer: {
-    flex: 1,
-    width: "100%",
-    height: "100%",
-  },
   planImage: {
-    flex: 1,
-    width: "100%",
-    height: "100%",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
-  pdfPlaceholder: {
+  placeholder: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     gap: Spacing.sm,
   },
-  pdfText: {
+  placeholderText: {
     fontSize: 18,
     fontWeight: "600",
+    color: "#666",
     marginTop: Spacing.md,
+  },
+  placeholderSubtext: {
+    fontSize: 14,
+    color: "#888",
   },
   toolbar: {
     position: "absolute",
@@ -585,7 +611,7 @@ const styles = StyleSheet.create({
     height: 24,
     marginHorizontal: Spacing.md,
   },
-  markerCount: {
+  modeLabel: {
     fontSize: 14,
   },
   copyHint: {
@@ -598,12 +624,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
+    elevation: 2,
   },
   offlineBadge: {
     position: "absolute",
     top: Spacing.md,
     right: Spacing.md,
     zIndex: 100,
-    elevation: 2,
   },
 });
