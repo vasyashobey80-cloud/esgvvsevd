@@ -88,7 +88,7 @@ export default function PlansScreen() {
 
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: "application/pdf",
+        type: ["application/pdf", "image/png", "image/jpeg", "image/jpg"],
         copyToCacheDirectory: true,
       });
 
@@ -96,7 +96,9 @@ export default function PlansScreen() {
 
       setIsUploading(true);
       const file = result.assets[0];
-      const fileName = file.name.replace(".pdf", "").replace(/_/g, " ").replace(/-/g, " ");
+      const isImage = file.mimeType?.startsWith("image/") || /\.(png|jpg|jpeg)$/i.test(file.name);
+      const extension = file.name.split(".").pop() || (isImage ? "png" : "pdf");
+      const fileName = file.name.replace(/\.(pdf|png|jpg|jpeg)$/i, "").replace(/_/g, " ").replace(/-/g, " ");
       
       const plansDir = `${FileSystem.documentDirectory}plans/`;
       const dirInfo = await FileSystem.getInfoAsync(plansDir);
@@ -116,7 +118,8 @@ export default function PlansScreen() {
         floorName: fileName,
         revision: 1,
         pageCount: 1,
-        pdfUri: permanentUri,
+        pdfUri: isImage ? undefined : permanentUri,
+        imageUri: isImage ? permanentUri : undefined,
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

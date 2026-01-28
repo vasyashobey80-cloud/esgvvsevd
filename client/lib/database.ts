@@ -31,6 +31,7 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
       revision INTEGER NOT NULL DEFAULT 1,
       page_count INTEGER NOT NULL DEFAULT 1,
       pdf_uri TEXT,
+      image_uri TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
@@ -117,6 +118,15 @@ const initDatabase = async (database: SQLite.SQLiteDatabase): Promise<void> => {
   try {
     await database.execAsync(`
       ALTER TABLE projects ADD COLUMN description TEXT;
+    `);
+  } catch (e) {
+    // Column already exists, ignore error
+  }
+
+  // Migration: Add image_uri column to plans table if it doesn't exist
+  try {
+    await database.execAsync(`
+      ALTER TABLE plans ADD COLUMN image_uri TEXT;
     `);
   } catch (e) {
     // Column already exists, ignore error

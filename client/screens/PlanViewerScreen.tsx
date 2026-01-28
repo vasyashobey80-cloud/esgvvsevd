@@ -28,11 +28,14 @@ import { ThemedView } from "@/components/ThemedView";
 import { MarkerOverlay } from "@/components/MarkerOverlay";
 import { RadialMenu } from "@/components/RadialMenu";
 import { PdfViewer } from "@/components/PdfViewer";
+import { ImagePlanViewer } from "@/components/ImagePlanViewer";
+import { OfflineBadge } from "@/components/OfflineBadge";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { t } from "@/lib/i18n";
 import { markersService, plansService, projectsService } from "@/lib/db-service";
+import { syncService } from "@/lib/sync-service";
 import type { Marker, PlanSheet, SystemCode, Project } from "@/lib/data";
 import { getElementType } from "@/lib/data";
 import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
@@ -106,6 +109,13 @@ export default function PlanViewerScreen() {
 
   useEffect(() => {
     loadData();
+  }, [planId]);
+
+  useEffect(() => {
+    const unsubscribe = syncService.subscribe(planId, (updatedMarkers) => {
+      setMarkers(updatedMarkers);
+    });
+    return () => unsubscribe();
   }, [planId]);
 
   const loadData = async () => {
@@ -350,6 +360,7 @@ export default function PlanViewerScreen() {
   return (
     <GestureHandlerRootView style={styles.container}>
       <View style={styles.canvas}>
+        <OfflineBadge style={styles.offlineBadge} />
         <View style={styles.canvasArea}>
           <GestureDetector gesture={composedGesture}>
             <Animated.View style={[styles.planWrapper, animatedStyle]}>
@@ -363,7 +374,15 @@ export default function PlanViewerScreen() {
                     },
                   ]}
                 >
-                  {plan.pdfUri && isFeatureEnabled("PDF_VIEWER_ENABLED") ? (
+                  {plan.imageUri ? (
+                    <View style={styles.imageContainer}>
+                      <Animated.Image
+                        source={{ uri: plan.imageUri }}
+                        style={styles.planImage}
+                        resizeMode="contain"
+                      />
+                    </View>
+                  ) : plan.pdfUri && isFeatureEnabled("PDF_VIEWER_ENABLED") ? (
                     <PdfViewer
                       uri={plan.pdfUri}
                       initialPage={currentPageIndex}
@@ -515,6 +534,16 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     overflow: "hidden",
   },
+  imageContainer: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+  },
+  planImage: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+  },
   pdfPlaceholder: {
     flex: 1,
     justifyContent: "center",
@@ -569,6 +598,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
+  },
+  offlineBadge: {
+    position: "absolute",
+    top: Spacing.md,
+    right: Spacing.md,
+    zIndex: 100,
     elevation: 2,
   },
 });

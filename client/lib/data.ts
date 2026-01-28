@@ -38,6 +38,7 @@ export interface PlanSheet {
   revision: number;
   pageCount: number;
   pdfUri?: string;
+  imageUri?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -200,6 +200,7 @@ export const plansService = {
       revision: number;
       page_count: number;
       pdf_uri: string | null;
+      image_uri: string | null;
       created_at: string;
       updated_at: string;
     }>(query, params);
@@ -212,6 +213,7 @@ export const plansService = {
       revision: row.revision,
       pageCount: row.page_count,
       pdfUri: row.pdf_uri || undefined,
+      imageUri: row.image_uri || undefined,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
@@ -226,6 +228,7 @@ export const plansService = {
       revision: number;
       page_count: number;
       pdf_uri: string | null;
+      image_uri: string | null;
       created_at: string;
       updated_at: string;
     }>("SELECT * FROM plans WHERE id = ?", [id]);
@@ -239,20 +242,21 @@ export const plansService = {
       revision: row.revision,
       pageCount: row.page_count,
       pdfUri: row.pdf_uri || undefined,
+      imageUri: row.image_uri || undefined,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
   },
 
-  async create(plan: Omit<PlanSheet, "id" | "createdAt" | "updatedAt"> & { pdfUri?: string; projectId?: string }): Promise<PlanSheet> {
+  async create(plan: Omit<PlanSheet, "id" | "createdAt" | "updatedAt"> & { pdfUri?: string; imageUri?: string; projectId?: string }): Promise<PlanSheet> {
     const db = await getDatabase();
     const id = generateId();
     const timestamp = now();
     
     await db.runAsync(
-      `INSERT INTO plans (id, project_id, name, floor_name, revision, page_count, pdf_uri, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, plan.projectId || null, plan.name, plan.floorName, plan.revision, plan.pageCount, plan.pdfUri || null, timestamp, timestamp]
+      `INSERT INTO plans (id, project_id, name, floor_name, revision, page_count, pdf_uri, image_uri, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, plan.projectId || null, plan.name, plan.floorName, plan.revision, plan.pageCount, plan.pdfUri || null, plan.imageUri || null, timestamp, timestamp]
     );
     
     await addLocalEvent("plan", id, "create", { ...plan, id });
@@ -265,6 +269,7 @@ export const plansService = {
       revision: plan.revision,
       pageCount: plan.pageCount,
       pdfUri: plan.pdfUri,
+      imageUri: plan.imageUri,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
