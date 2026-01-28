@@ -11,6 +11,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
 import { ProblemCard } from "@/components/ProblemCard";
 import { WebWarningBanner } from "@/components/WebWarningBanner";
+import { ProgressRing } from "@/components/ProgressRing";
+import { SyncBadge } from "@/components/SyncBadge";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, Colors, BorderRadius, Typography } from "@/constants/theme";
 import { t } from "@/lib/i18n";
@@ -217,21 +219,43 @@ export default function DashboardScreen() {
             </View>
 
             <View style={styles.progressSection}>
-              <View style={styles.progressHeader}>
-                <ThemedText style={[styles.progressLabel, { color: theme.textSecondary }]}>
-                  {t("project.complete")}
-                </ThemedText>
-                <ThemedText style={[styles.progressValue, { color: Colors.light.success }]}>
-                  {progressPercent}%
-                </ThemedText>
-              </View>
-              <View style={[styles.progressTrack, { backgroundColor: theme.backgroundSecondary }]}>
-                <View
-                  style={[
-                    styles.progressBar,
-                    { width: `${progressPercent}%`, backgroundColor: Colors.light.success },
-                  ]}
+              <View style={styles.progressRingContainer}>
+                <ProgressRing
+                  progress={progressPercent}
+                  size={100}
+                  strokeWidth={10}
+                  color={Colors.light.success}
+                  backgroundColor={theme.backgroundSecondary}
                 />
+              </View>
+              <View style={styles.progressStats}>
+                <View style={styles.progressStatRow}>
+                  <View style={[styles.progressDot, { backgroundColor: Colors.light.success }]} />
+                  <ThemedText style={[styles.progressStatLabel, { color: theme.textSecondary }]}>
+                    {t("dashboard.completed")}
+                  </ThemedText>
+                  <ThemedText style={[styles.progressStatValue, { color: theme.text }]}>
+                    {workSummary.completed}
+                  </ThemedText>
+                </View>
+                <View style={styles.progressStatRow}>
+                  <View style={[styles.progressDot, { backgroundColor: Colors.light.warning }]} />
+                  <ThemedText style={[styles.progressStatLabel, { color: theme.textSecondary }]}>
+                    {t("dashboard.inProgress")}
+                  </ThemedText>
+                  <ThemedText style={[styles.progressStatValue, { color: theme.text }]}>
+                    {workSummary.inProgress}
+                  </ThemedText>
+                </View>
+                <View style={styles.progressStatRow}>
+                  <View style={[styles.progressDot, { backgroundColor: Colors.light.error }]} />
+                  <ThemedText style={[styles.progressStatLabel, { color: theme.textSecondary }]}>
+                    {t("dashboard.problems")}
+                  </ThemedText>
+                  <ThemedText style={[styles.progressStatValue, { color: theme.text }]}>
+                    {workSummary.problems}
+                  </ThemedText>
+                </View>
               </View>
             </View>
           </View>
@@ -360,7 +384,40 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   progressSection: {
-    gap: Spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 20,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.05)",
+  },
+  progressRingContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  progressStats: {
+    flex: 1,
+    gap: 10,
+  },
+  progressStatRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  progressDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  progressStatLabel: {
+    flex: 1,
+    fontSize: 13,
+  },
+  progressStatValue: {
+    fontSize: 15,
+    fontWeight: "700",
+    minWidth: 30,
+    textAlign: "right",
   },
   progressHeader: {
     flexDirection: "row",
