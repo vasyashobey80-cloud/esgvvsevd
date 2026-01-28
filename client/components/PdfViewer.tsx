@@ -66,7 +66,7 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
 <!DOCTYPE html>
 <html>
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=4.0, user-scalable=yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { 
@@ -74,20 +74,21 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
       height: 100%; 
       overflow: hidden;
       background: ${theme.backgroundDefault};
-      touch-action: pan-x pan-y pinch-zoom;
+      touch-action: none;
     }
     #pdf-container {
       width: 100%;
       height: 100%;
-      overflow: auto;
-      -webkit-overflow-scrolling: touch;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
     }
     canvas {
       display: block;
-      margin: 0 auto;
-    }
-    .page-container {
-      margin-bottom: 8px;
+      width: 100% !important;
+      height: auto !important;
     }
     #loading {
       position: absolute;
@@ -121,43 +122,42 @@ export function PdfViewer({ uri, initialPage = 0, onLoad, onError, onPageChange,
     const loadingEl = document.getElementById('loading');
     const errorEl = document.getElementById('error');
     
-    let currentScale = 1.5;
     let pdfDoc = null;
+    let currentPage = ${initialPage + 1};
     
     function sendMessage(type, data = {}) {
       window.ReactNativeWebView.postMessage(JSON.stringify({ type, ...data }));
     }
     
     async function renderPage(pageNum) {
+      container.innerHTML = '';
       const page = await pdfDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale: currentScale });
       
-      const pageContainer = document.createElement('div');
-      pageContainer.className = 'page-container';
-      pageContainer.dataset.page = pageNum;
+      const containerWidth = container.clientWidth || window.innerWidth;
+      const unscaledViewport = page.getViewport({ scale: 1 });
+      const scale = containerWidth / unscaledViewport.width;
+      const viewport = page.getViewport({ scale: scale * 2 });
       
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d');
       canvas.height = viewport.height;
       canvas.width = viewport.width;
+      canvas.style.width = containerWidth + 'px';
+      canvas.style.height = (containerWidth * viewport.height / viewport.width) + 'px';
       
-      pageContainer.appendChild(canvas);
-      container.appendChild(pageContainer);
-      
+      container.appendChild(canvas);
       await page.render({ canvasContext: context, viewport: viewport }).promise;
+      
+      sendMessage('pagechange', { page: pageNum - 1, totalPages: pdfDoc.numPages });
     }
     
     async function loadPdf(url) {
       try {
         loadingEl.style.display = 'block';
         errorEl.style.display = 'none';
-        container.innerHTML = '';
         
         pdfDoc = await pdfjsLib.getDocument(url).promise;
-        
-        for (let i = 1; i <= pdfDoc.numPages; i++) {
-          await renderPage(i);
-        }
+        await renderPage(currentPage);
         
         loadingEl.style.display = 'none';
         sendMessage('loaded', { totalPages: pdfDoc.numPages });
