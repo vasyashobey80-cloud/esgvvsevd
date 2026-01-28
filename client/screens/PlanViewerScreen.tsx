@@ -5,6 +5,8 @@ import {
   Dimensions,
   ActivityIndicator,
   Pressable,
+  Platform,
+  Alert,
 } from "react-native";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -12,6 +14,8 @@ import type { RouteProp } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as Sharing from "expo-sharing";
+import { captureRef } from "react-native-view-shot";
 import { Image } from "expo-image";
 import Animated, {
   useSharedValue,
@@ -89,6 +93,9 @@ export default function PlanViewerScreen() {
   ]);
   const [showDeviationsOnly, setShowDeviationsOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+
+  const planViewRef = useRef<View>(null);
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -130,8 +137,12 @@ export default function PlanViewerScreen() {
                 color={showFilters ? Colors.light.accent : theme.text} 
               />
             </Pressable>
-            <Pressable onPress={() => {}}>
-              <Feather name="share" size={22} color={theme.text} />
+            <Pressable onPress={handleSharePlan} disabled={isSharing}>
+              <Feather 
+                name="share" 
+                size={22} 
+                color={isSharing ? theme.textTertiary : theme.text} 
+              />
             </Pressable>
             <Pressable onPress={() => {}}>
               <Feather name="list" size={22} color={theme.text} />
@@ -140,7 +151,7 @@ export default function PlanViewerScreen() {
         ),
       });
     }
-  }, [navigation, plan, project, theme, showFilters]);
+  }, [navigation, plan, project, theme, showFilters, handleSharePlan, isSharing]);
 
   useEffect(() => {
     loadPlanData();
@@ -320,6 +331,43 @@ export default function PlanViewerScreen() {
   const handleRadialMenuClose = useCallback(() => {
     setRadialMenuVisible(false);
   }, []);
+
+  const handleSharePlan = useCallback(async () => {
+    if (!planViewRef.current || isSharing) return;
+    
+    setIsSharing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (!isAvailable) {
+        if (Platform.OS === "web") {
+          Alert.alert(t("share.unavailable"), t("share.webUnavailable"));
+        }
+        setIsSharing(false);
+        return;
+      }
+
+      const uri = await captureRef(planViewRef, {
+        format: "png",
+        quality: 0.9,
+        result: "tmpfile",
+      });
+
+      await Sharing.shareAsync(uri, {
+        mimeType: "image/png",
+        dialogTitle: plan?.name || t("plan.share"),
+        UTI: "public.png",
+      });
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      console.error("Share failed:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsSharing(false);
+    }
+  }, [plan, isSharing]);
 
   const toggleEditMode = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -552,7 +600,7 @@ export default function PlanViewerScreen() {
         <View style={styles.canvasArea}>
           <GestureDetector gesture={composedGesture}>
             <Animated.View style={[styles.planWrapper, animatedStyle]}>
-              <View style={[styles.planFrame, { width: planWidth, height: planHeight }]}>
+              <View ref={planViewRef} collapsable={false} style={[styles.planFrame, { width: planWidth, height: planHeight }]}>
                 {planImageUri ? (
                   <Image
                     source={{ uri: planImageUri }}

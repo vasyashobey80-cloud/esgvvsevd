@@ -69,6 +69,11 @@ const en = {
     logout: "Logout",
     lastPlan: "Last plan",
   },
+  share: {
+    unavailable: "Sharing Unavailable",
+    webUnavailable: "Sharing is not available on web. Try on a mobile device.",
+    success: "Plan shared successfully",
+  },
   system: {
     POWER: "Power",
     LAN: "LAN",
@@ -511,6 +516,11 @@ const cs = {
     logout: "Odhlásit",
     lastPlan: "Poslední výkres",
   },
+  share: {
+    unavailable: "Sdílení není dostupné",
+    webUnavailable: "Sdílení není dostupné na webu. Zkuste na mobilu.",
+    success: "Výkres úspěšně sdílen",
+  },
   system: {
     POWER: "Silno",
     LAN: "Datovka",
@@ -759,6 +769,11 @@ const uk = {
     invite: "Запросити",
     logout: "Вийти",
     lastPlan: "Останній план",
+  },
+  share: {
+    unavailable: "Поділитися недоступно",
+    webUnavailable: "Поділитися недоступно на вебі. Спробуйте на мобільному.",
+    success: "Планом успішно поділились",
   },
   system: {
     POWER: "Силова",
