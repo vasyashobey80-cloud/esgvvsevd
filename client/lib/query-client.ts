@@ -5,10 +5,16 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
  * @returns {string} The API base URL
  */
 export function getApiUrl(): string {
+  // For Expo Go development, use the deployed server IP
+  if (__DEV__) {
+    return "http://89.167.7.89";
+  }
+
   let host = process.env.EXPO_PUBLIC_DOMAIN;
 
   if (!host) {
-    throw new Error("EXPO_PUBLIC_DOMAIN is not set");
+    // Fallback to deployed server for production
+    return "http://89.167.7.89";
   }
 
   let url = new URL(`https://${host}`);

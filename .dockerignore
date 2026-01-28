@@ -1,0 +1,66 @@
+# Dependencies
+node_modules
+npm-debug.log*
+
+# Build output
+server_dist
+.expo
+client/dist
+
+# Environment files
+.env.local
+.env.development
+.env.test
+
+# IDE
+.vscode
+.idea
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+
+# Logs
+logs
+*.log
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage directory used by tools like istanbul
+coverage
+.coverage
+
+# Docker
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# README and docs
+README.md
+docs/
+
+# Tests
+__tests__
+*.test.js
+*.test.ts
+*.spec.js
+*.spec.ts
+
+# Mobile app specific (only server needed)
+client/node_modules
+client/.expo
+android/
+ios/
+.expo/
+
+# Temporary files
+tmp/
+temp/

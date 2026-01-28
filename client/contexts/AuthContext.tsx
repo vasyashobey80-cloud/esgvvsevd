@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getApiUrl } from "@/lib/query-client";
+import { syncService } from "@/lib/sync-service";
 
 const TOKEN_KEY = "auth_token";
 const USER_KEY = "auth_user";
@@ -97,6 +98,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             isLoading: false,
             isAuthenticated: true,
           });
+          
+          // Start sync service when authenticated
+          syncService.startPolling();
           return;
         }
       }
@@ -155,6 +159,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: true,
       });
 
+      // Start sync service when authenticated
+      syncService.startPolling();
+
       return { success: true };
     } catch (error) {
       console.error("Login error:", error);
@@ -192,6 +199,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: true,
       });
 
+      // Start sync service when authenticated
+      syncService.startPolling();
+
       return { success: true };
     } catch (error) {
       console.error("Register error:", error);
@@ -221,6 +231,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading: false,
         isAuthenticated: false,
       });
+
+      // Stop sync service when logging out
+      syncService.stopPolling();
     }
   }, [state.token]);
 

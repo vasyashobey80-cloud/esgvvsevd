@@ -6,6 +6,7 @@ import { useProject } from "@/contexts/ProjectContext";
 import { t } from "@/lib/i18n";
 import ProjectsScreen from "@/screens/ProjectsScreen";
 import CreateProjectScreen from "@/screens/CreateProjectScreen";
+import SyncTestScreen from "@/screens/SyncTestScreen";
 import ProjectTabNavigator from "@/navigation/ProjectTabNavigator";
 import { View, ActivityIndicator } from "react-native";
 import { Colors } from "@/constants/theme";
@@ -14,6 +15,7 @@ export type RootStackParamList = {
   Projects: undefined;
   CreateProject: undefined;
   ProjectTabs: undefined;
+  SyncTest: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -47,6 +49,13 @@ export default function RootStackNavigator() {
         component={CreateProjectScreen}
         options={{
           headerTitle: t("project.createNew"),
+        }}
+      />
+      <Stack.Screen
+        name="SyncTest"
+        component={SyncTestScreen}
+        options={{
+          headerTitle: "Sync Test",
         }}
       />
       <Stack.Screen

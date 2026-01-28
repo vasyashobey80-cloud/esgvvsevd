@@ -1,7 +1,10 @@
-import { markersService, plansService, localEventsService } from "./db-service";
+import { markersService, plansService, localEventsService, projectsService, markerPhotosService } from "./db-service";
 import type { Marker } from "./data";
 import { getApiUrl } from "@/lib/query-client";
 import { getAuthToken } from "@/contexts/AuthContext";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+const LAST_GLOBAL_SYNC_KEY = "last_global_sync";
 
 type SyncCallback = (markers: Marker[]) => void;
 
@@ -33,10 +36,31 @@ class SyncService {
   private isSyncing: boolean = false;
   private pollInterval: number = 5000;
   private serverLastSync: Map<string, string> = new Map();
+  private lastGlobalSync: string = new Date(0).toISOString();
+  private lastGlobalSync: string = new Date(0).toISOString();
 
   constructor() {
     if (typeof window !== "undefined") {
       this.checkOnlineStatus();
+      this.loadLastGlobalSync();
+    }
+  }
+
+  private async loadLastGlobalSync(): Promise<void> {
+    try {
+      const lastSync = await AsyncStorage.getItem(LAST_GLOBAL_SYNC_KEY);
+      this.lastGlobalSync = lastSync || new Date(0).toISOString();
+    } catch (error) {
+      console.error("Failed to load last global sync:", error);
+      this.lastGlobalSync = new Date(0).toISOString();
+    }
+  }
+
+  private async saveLastGlobalSync(): Promise<void> {
+    try {
+      await AsyncStorage.setItem(LAST_GLOBAL_SYNC_KEY, this.lastGlobalSync);
+    } catch (error) {
+      console.error("Failed to save last global sync:", error);
     }
   }
 
@@ -108,15 +132,15 @@ class SyncService {
       await this.checkOnlineStatus();
 
       if (this.isOnline) {
+        // Push pending local changes first
         await this.pushPendingEvents();
+        
+        // Pull global changes from server  
+        await this.pullGlobalUpdates();
       }
 
       for (const [planId, callbacks] of this.listeners) {
         try {
-          if (this.isOnline) {
-            await this.pullUpdatesFromServer(planId);
-          }
-
           const markers = await markersService.getByPlanId(planId);
           const lastSync = this.lastSyncTime.get(planId) || 0;
 
@@ -135,6 +159,104 @@ class SyncService {
       }
     } finally {
       this.isSyncing = false;
+    }
+  }
+
+  private async pullGlobalUpdates(): Promise<void> {
+    try {
+      const token = await getAuthToken();
+      if (!token) return;
+
+      const url = new URL("/api/sync/pull", getApiUrl());
+      url.searchParams.set("last_synced_at", this.lastGlobalSync);
+      
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) return;
+
+      const data: ServerSyncResponse = await response.json();
+      this.lastGlobalSync = data.serverTimestamp;
+      await this.saveLastGlobalSync();
+
+      // Apply events to local database
+      for (const event of data.events) {
+        try {
+          await this.applyServerEvent(event);
+        } catch (error) {
+          console.error("Error applying server event:", error);
+        }
+      }
+    } catch (error) {
+      console.error("Pull global sync error:", error);
+    }
+  }
+
+  private async applyServerEvent(event: any): Promise<void> {
+    const { entityType, action, payload } = event;
+
+    switch (entityType) {
+      case "project":
+        if (action === "create") {
+          try {
+            await projectsService.create(payload);
+          } catch {
+            // Might already exist
+          }
+        } else if (action === "update") {
+          await projectsService.update(payload.id, payload);
+        }
+        break;
+
+      case "plan":
+        if (action === "create") {
+          try {
+            await plansService.create(payload);
+          } catch {
+            // Might already exist  
+          }
+        } else if (action === "update") {
+          await plansService.update(payload.id, payload);
+        }
+        break;
+
+      case "marker":
+        if (action === "create") {
+          try {
+            await markersService.create(payload);
+          } catch {
+            // Might already exist
+          }
+        } else if (action === "update") {
+          await markersService.update(payload.id, payload);
+        } else if (action === "delete") {
+          try {
+            await markersService.delete(payload.id);
+          } catch {
+            // Might not exist
+          }
+        }
+        break;
+
+      case "marker_photo":
+        if (action === "create") {
+          try {
+            await markerPhotosService.create(payload);
+          } catch {
+            // Might already exist
+          }
+        } else if (action === "delete") {
+          try {
+            await markerPhotosService.delete(payload.id);
+          } catch {
+            // Might not exist
+          }
+        }
+        break;
     }
   }
 
@@ -193,71 +315,46 @@ class SyncService {
       const token = await getAuthToken();
       if (!token) return;
 
-      const projectIds = new Set<string>();
-      
-      for (const event of pendingEvents) {
-        if (event.entityType === "marker") {
-          try {
-            const payload = JSON.parse(event.payload);
-            if (payload.planSheetId) {
-              const plan = await plansService.getById(payload.planSheetId);
-              if (plan?.projectId) {
-                projectIds.add(plan.projectId);
-              }
-            }
-          } catch {}
-        }
-      }
+      // Convert to sync events format
+      const syncEvents: SyncEvent[] = pendingEvents.map((event) => ({
+        entityType: event.entityType,
+        entityId: event.entityId,
+        action: event.action,
+        payload: JSON.parse(event.payload),
+        clientTimestamp: event.createdAt,
+      }));
 
-      for (const projectId of projectIds) {
-        const projectEvents: SyncEvent[] = [];
-        
-        for (const event of pendingEvents) {
-          try {
-            const payload = JSON.parse(event.payload);
-            if (event.entityType === "marker" && payload.planSheetId) {
-              const plan = await plansService.getById(payload.planSheetId);
-              if (plan?.projectId === projectId) {
-                projectEvents.push({
-                  entityType: event.entityType,
-                  entityId: event.entityId,
-                  action: event.action,
-                  payload,
-                  clientTimestamp: event.createdAt,
-                });
-              }
-            }
-          } catch {}
-        }
+      // Send to global sync endpoint
+      try {
+        const response = await fetch(
+          new URL("/api/sync/push", getApiUrl()).toString(),
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ events: syncEvents }),
+          }
+        );
 
-        if (projectEvents.length === 0) continue;
-
-        try {
-          const response = await fetch(
-            new URL(`/api/projects/${projectId}/sync`, getApiUrl()).toString(),
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ events: projectEvents }),
-            }
-          );
-
-          if (response.ok) {
-            for (const event of projectEvents) {
-              const originalEvent = pendingEvents.find(
-                (e) => e.entityId === event.entityId && e.entityType === event.entityType
-              );
-              if (originalEvent) {
-                await localEventsService.markSynced(originalEvent.id);
-              }
+        if (response.ok) {
+          const result = await response.json();
+          
+          // Mark successfully synced events as synced
+          for (let i = 0; i < result.results.length; i++) {
+            const syncResult = result.results[i];
+            const originalEvent = pendingEvents[i];
+            
+            if (syncResult.success && originalEvent) {
+              await localEventsService.markSynced(originalEvent.id);
             }
           }
-        } catch (error) {
-          console.error(`Push sync error for project ${projectId}:`, error);
+        } else {
+          console.error("Push sync failed:", response.status, response.statusText);
         }
+      } catch (error) {
+        console.error("Push sync error:", error);
       }
     } catch (error) {
       console.error("Push sync error:", error);

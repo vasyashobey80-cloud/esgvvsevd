@@ -1,8 +1,12 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "node:http";
 import { storage } from "./storage";
+import { imageTileProcessor } from "./image-processor";
 import { z } from "zod";
 import * as bcrypt from "bcryptjs";
+import * as fs from "fs";
+import * as path from "path";
+import multer from "multer";
 import {
   insertProjectSchema,
   insertPlanSheetSchema,
@@ -80,6 +84,35 @@ function getParam(param: string | string[] | undefined): string {
   if (Array.isArray(param)) return param[0] || "";
   return param || "";
 }
+
+// Configure multer for file uploads
+const storage_multer = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const uploadDir = path.join(process.cwd(), 'uploads', 'temp');
+    fs.mkdirSync(uploadDir, { recursive: true });
+    cb(null, uploadDir);
+  },
+  filename: function (req, file, cb) {
+    // Generate unique filename with timestamp
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({ 
+  storage: storage_multer,
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB limit
+  },
+  fileFilter: function (req, file, cb) {
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
+    if (allowedMimes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG, and PDF files are allowed.'));
+    }
+  }
+});
 
 function getUserAgent(req: Request): string | undefined {
   const ua = req.headers["user-agent"];
@@ -559,6 +592,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     })
   );
 
+  // Get tile info for plan
+  app.get(
+    "/api/plans/:planId/tiles",
+    authMiddleware,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const plan = await storage.getPlanSheet(req.params.planId);
+      if (!plan) {
+        return res.status(404).json({ error: "Plan not found" });
+      }
+
+      const isMember = await storage.isProjectMember(plan.projectId, req.userId!);
+      if (!isMember) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      try {
+        const tileInfo = await imageTileProcessor.getTileInfo(req.params.planId);
+        res.json(tileInfo);
+      } catch (error) {
+        console.error('Failed to get tile info:', error);
+        res.status(404).json({ error: "Tiles not found" });
+      }
+    })
+  );
+
   // Create plan sheet
   app.post(
     "/api/projects/:projectId/plans",
@@ -594,6 +652,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.status(201).json(plan);
+    })
+  );
+
+  // Upload plan file with tile processing
+  app.post(
+    "/api/projects/:projectId/plans/upload",
+    authMiddleware,
+    projectAccessMiddleware,
+    upload.single('planFile'),
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const role = await storage.getProjectMemberRole(req.params.projectId, req.userId!);
+      if (role === "VIEWER") {
+        return res.status(403).json({ error: "Viewers cannot upload plans" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      try {
+        const { name, floorName, revision } = req.body;
+        
+        if (!name || !floorName) {
+          return res.status(400).json({ error: "Name and floor name are required" });
+        }
+
+        // Create plan record first
+        const planData = {
+          projectId: req.params.projectId,
+          name: name.trim(),
+          floorName: floorName.trim(),
+          revision: parseInt(revision || '1', 10),
+          pageCount: 1,
+          uploadedById: req.userId!,
+          imageUri: req.file.mimetype.startsWith('image/') ? req.file.filename : undefined,
+          pdfUri: req.file.mimetype === 'application/pdf' ? req.file.filename : undefined,
+        };
+
+        const plan = await storage.createPlanSheet(planData);
+
+        // Process image into tiles asynchronously
+        if (req.file.mimetype.startsWith('image/')) {
+          // For images, process immediately
+          setImmediate(async () => {
+            try {
+              await imageTileProcessor.processImageToTiles(req.file!.path, plan.id);
+              console.log(`✓ Generated tiles for plan ${plan.id}`);
+            } catch (error) {
+              console.error(`Failed to generate tiles for plan ${plan.id}:`, error);
+            }
+          });
+        } else if (req.file.mimetype === 'application/pdf') {
+          // For PDFs, we'll need to convert to image first
+          console.log(`PDF upload detected for plan ${plan.id}. Tile processing will be added in future update.`);
+        }
+
+        await storage.createAuditLog({
+          userId: req.userId!,
+          projectId: req.params.projectId,
+          entityType: "planSheet",
+          entityId: plan.id,
+          action: "create",
+          newValues: planData,
+          ipAddress: getClientIp(req),
+          userAgent: req.headers["user-agent"],
+        });
+
+        res.status(201).json(plan);
+      } catch (error) {
+        console.error('Plan upload failed:', error);
+        // Clean up uploaded file on error
+        try {
+          if (req.file?.path) {
+            await fs.promises.unlink(req.file.path);
+          }
+        } catch {}
+        
+        res.status(500).json({ error: "Failed to process uploaded plan" });
+      }
     })
   );
 
@@ -1054,7 +1191,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
   );
 
   // ==========================================================================
-  // SYNC ROUTES
+  // GLOBAL SYNC ROUTES
+  // ==========================================================================
+
+  // Global push sync events (batches by project)
+  app.post(
+    "/api/sync/push",
+    authMiddleware,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const schema = z.object({
+        events: z.array(
+          z.object({
+            entityType: z.string(),
+            entityId: z.string(),
+            action: z.enum(["create", "update", "delete"]),
+            payload: z.any(),
+            clientTimestamp: z.string(),
+          })
+        ),
+      });
+
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid sync events", details: parsed.error.errors });
+      }
+
+      const { events } = parsed.data;
+      const results: { success: boolean; eventId?: string; error?: string }[] = [];
+
+      for (const event of events) {
+        try {
+          // Apply the event to server database
+          await applySyncEvent(event, req.userId!);
+          results.push({ success: true, eventId: event.entityId });
+        } catch (error) {
+          console.error("Error applying sync event:", error);
+          results.push({ 
+            success: false, 
+            eventId: event.entityId, 
+            error: error instanceof Error ? error.message : "Unknown error" 
+          });
+        }
+      }
+
+      res.json({ 
+        results,
+        serverTimestamp: new Date().toISOString(),
+      });
+    })
+  );
+
+  // Global pull sync events 
+  app.get(
+    "/api/sync/pull",
+    authMiddleware,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const lastSyncedAt = req.query.last_synced_at as string;
+      const since = lastSyncedAt ? new Date(lastSyncedAt) : new Date(0);
+      
+      const syncEvents = await storage.getSyncEventsForUser(req.userId!, since);
+      
+      res.json({
+        events: syncEvents,
+        serverTimestamp: new Date().toISOString(),
+      });
+    })
+  );
+
+  // ==========================================================================
+  // PROJECT SYNC ROUTES  
   // ==========================================================================
 
   // Get sync events for project
@@ -1185,4 +1390,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const httpServer = createServer(app);
   return httpServer;
+}
+
+async function applySyncEvent(
+  event: {
+    entityType: string;
+    entityId: string;
+    action: "create" | "update" | "delete";
+    payload: any;
+    clientTimestamp: string;
+  },
+  userId: string
+): Promise<void> {
+  const { entityType, entityId, action, payload } = event;
+
+  switch (entityType) {
+    case "project":
+      if (action === "create") {
+        await storage.createProject({
+          ...payload,
+          id: entityId,
+          createdById: userId,
+        });
+      } else if (action === "update") {
+        await storage.updateProject(entityId, payload);
+      } else if (action === "delete") {
+        await storage.deleteProject(entityId);
+      }
+      break;
+
+    case "plan":
+      if (action === "create") {
+        await storage.createPlanSheet({
+          ...payload,
+          id: entityId,
+          createdById: userId,
+        });
+      } else if (action === "update") {
+        await storage.updatePlanSheet(entityId, payload);
+      } else if (action === "delete") {
+        await storage.deletePlanSheet(entityId);
+      }
+      break;
+
+    case "marker":
+      if (action === "create") {
+        await storage.createMarker({
+          ...payload,
+          id: entityId,
+          createdById: userId,
+        });
+      } else if (action === "update") {
+        await storage.updateMarker(entityId, payload, userId);
+      } else if (action === "delete") {
+        await storage.deleteMarker(entityId);
+      }
+      break;
+
+    case "marker_photo":
+      if (action === "create") {
+        await storage.createPhoto({
+          ...payload,
+          id: entityId,
+          uploadedById: userId,
+        });
+      } else if (action === "delete") {
+        await storage.deletePhoto(entityId);
+      }
+      break;
+
+    default:
+      throw new Error(`Unknown entity type: ${entityType}`);
+  }
+
+  // Create sync event for other clients
+  await storage.createSyncEvent({
+    userId,
+    projectId: payload.projectId || null,
+    entityType,
+    entityId,
+    action,
+    payload,
+    clientTimestamp: new Date(event.clientTimestamp),
+  });
 }

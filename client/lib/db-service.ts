@@ -85,6 +85,8 @@ export const projectsService = {
       [id, project.name, project.address || null, project.description || null, timestamp, timestamp]
     );
     
+    await addLocalEvent("project", id, "create", { ...project, id });
+    
     return {
       id,
       name: project.name,
@@ -118,11 +120,13 @@ export const projectsService = {
     values.push(id);
     
     await db.runAsync(`UPDATE projects SET ${setClause.join(", ")} WHERE id = ?`, values);
+    await addLocalEvent("project", id, "update", updates);
   },
 
   async delete(id: string): Promise<void> {
     const db = await getDatabase();
     await db.runAsync("DELETE FROM projects WHERE id = ?", [id]);
+    await addLocalEvent("project", id, "delete", { id });
   },
 
   async getActiveProjectId(): Promise<string | null> {

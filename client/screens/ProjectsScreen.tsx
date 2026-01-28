@@ -107,6 +107,15 @@ export default function ProjectsScreen() {
       >
         <View style={styles.header}>
           <ThemedText style={styles.title}>{t("project.title")}</ThemedText>
+          <Pressable
+            style={[styles.syncTestButton, { backgroundColor: theme.backgroundSecondary }]}
+            onPress={() => navigation.navigate("SyncTest")}
+          >
+            <Feather name="settings" size={18} color={theme.accent} />
+            <ThemedText style={[styles.syncTestText, { color: theme.accent }]}>
+              Sync Test
+            </ThemedText>
+          </Pressable>
         </View>
 
         {projects.length === 0 ? (
@@ -237,9 +246,24 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: Spacing["3xl"],
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   title: {
     ...Typography.title,
+  },
+  syncTestButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  syncTestText: {
+    fontSize: 14,
+    fontWeight: "500",
   },
   emptyState: {
     alignItems: "center",

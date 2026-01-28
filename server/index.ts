@@ -5,13 +5,15 @@ import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import * as fs from "fs";
 import * as path from "path";
+import { createServer } from "http";
 
 const app = express();
 const log = console.log;
 
+// Environment-aware rate limiting
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 500,
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || "900000", 10),
+  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || "500", 10),
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many requests, please try again later" },
@@ -19,8 +21,8 @@ const apiLimiter = rateLimit({
 });
 
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || "900000", 10),
+  max: parseInt(process.env.AUTH_RATE_LIMIT_MAX || "20", 10),
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many authentication attempts, please try again later" },
@@ -191,6 +193,9 @@ function configureExpoAndLanding(app: express.Application) {
 
   log("Serving static Expo files with dynamic manifest routing");
 
+  // Serve static tile files
+  app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith("/api")) {
       return next();
@@ -264,19 +269,54 @@ function setupErrorHandler(app: express.Application) {
 
   configureExpoAndLanding(app);
 
-  const server = await registerRoutes(app);
+  await registerRoutes(app);
 
   setupErrorHandler(app);
 
   const port = parseInt(process.env.PORT || "5000", 10);
+  const host = process.env.HOST || "localhost";
+  
+  const server = createServer(app);
+  
   server.listen(
     {
       port,
-      host: "0.0.0.0",
+      host,
       reusePort: true,
     },
     () => {
-      log(`express server serving on port ${port}`);
-    },
+      log(`🚀 ElectroPlan server running on ${host}:${port}`);
+      log(`📱 Environment: ${process.env.NODE_ENV || "development"}`);
+      log(`💾 Database: ${process.env.DATABASE_URL ? "Connected" : "Not configured"}`);
+    }
   );
+
+  // Graceful shutdown
+  const gracefulShutdown = (signal: string) => {
+    log(`\n🛑 Received ${signal}, shutting down gracefully...`);
+    server.close(() => {
+      log("✅ HTTP server closed");
+      process.exit(0);
+    });
+
+    // Force close after 30s
+    setTimeout(() => {
+      log("❌ Could not close connections in time, forcefully shutting down");
+      process.exit(1);
+    }, 30000);
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+
+  // Handle uncaught exceptions
+  process.on("uncaughtException", (err) => {
+    log("❌ Uncaught Exception:", err);
+    gracefulShutdown("uncaughtException");
+  });
+
+  process.on("unhandledRejection", (reason, promise) => {
+    log("❌ Unhandled Rejection at:", promise, "reason:", reason);
+    gracefulShutdown("unhandledRejection");
+  });
 })();

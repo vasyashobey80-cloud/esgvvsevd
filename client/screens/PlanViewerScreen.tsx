@@ -16,7 +16,6 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
-import { Image } from "expo-image";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -35,6 +34,7 @@ import { MarkerOverlay } from "@/components/MarkerOverlay";
 import { RadialMenu } from "@/components/RadialMenu";
 import { OfflineBadge } from "@/components/OfflineBadge";
 import { FilterBar } from "@/components/FilterBar";
+import { TiledPlanViewer } from "@/components/TiledPlanViewer";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { t } from "@/lib/i18n";
@@ -666,24 +666,21 @@ export default function PlanViewerScreen() {
           <GestureDetector gesture={composedGesture}>
             <Animated.View style={[styles.planWrapper, animatedStyle]}>
               <View ref={planViewRef} collapsable={false} style={[styles.planFrame, { width: planWidth, height: planHeight }]}>
-                {planImageUri ? (
-                  <Image
-                    source={{ uri: planImageUri }}
-                    style={styles.planImage}
-                    contentFit="contain"
-                    transition={200}
-                    cachePolicy="memory-disk"
-                    placeholder={{ blurhash: "L6PZfSi_.AyE_3t7t7R**0o#DgR4" }}
-                    placeholderContentFit="contain"
-                  />
-                ) : (
-                  <View style={styles.placeholder}>
-                    <Feather name="file-text" size={48} color="#9CA3AF" />
-                    <ThemedText style={styles.placeholderText}>
-                      {plan.name}
-                    </ThemedText>
-                  </View>
-                )}
+                <TiledPlanViewer
+                  planId={planId}
+                  scale={scale}
+                  translateX={translateX}
+                  translateY={translateY}
+                  containerWidth={planWidth}
+                  containerHeight={planHeight}
+                  fallbackImageUri={planImageUri}
+                  onTileLoadError={(error) => {
+                    console.warn('Tile load error:', error);
+                  }}
+                  onTileLoadSuccess={() => {
+                    // Optionally handle successful tile loads
+                  }}
+                />
                 
                 <MarkerOverlay
                   markers={displayMarkers}
