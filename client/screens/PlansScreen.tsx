@@ -17,6 +17,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system";
 import * as Haptics from "expo-haptics";
 
 import { PlanCard } from "@/components/PlanCard";
@@ -97,13 +98,25 @@ export default function PlansScreen() {
       const file = result.assets[0];
       const fileName = file.name.replace(".pdf", "").replace(/_/g, " ").replace(/-/g, " ");
       
+      const plansDir = `${FileSystem.documentDirectory}plans/`;
+      const dirInfo = await FileSystem.getInfoAsync(plansDir);
+      if (!dirInfo.exists) {
+        await FileSystem.makeDirectoryAsync(plansDir, { intermediates: true });
+      }
+      
+      const permanentUri = `${plansDir}${Date.now()}_${file.name}`;
+      await FileSystem.copyAsync({
+        from: file.uri,
+        to: permanentUri,
+      });
+      
       await plansService.create({
         projectId: activeProjectId,
         name: fileName,
         floorName: fileName,
         revision: 1,
         pageCount: 1,
-        pdfUri: file.uri,
+        pdfUri: permanentUri,
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
