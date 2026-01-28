@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useLayoutEffect } from "react";
 import {
   StyleSheet,
   View,
@@ -32,10 +32,11 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { t } from "@/lib/i18n";
-import { markersService, plansService } from "@/lib/db-service";
-import type { Marker, PlanSheet, SystemCode } from "@/lib/data";
+import { markersService, plansService, projectsService } from "@/lib/db-service";
+import type { Marker, PlanSheet, SystemCode, Project } from "@/lib/data";
 import { getElementType } from "@/lib/data";
 import type { PlansStackParamList } from "@/navigation/PlansStackNavigator";
+import { useProject } from "@/contexts/ProjectContext";
 
 const generateCopyCodeHuman = (elementTypeCode: string, existingMarkers: Marker[]): string => {
   const elementType = getElementType(elementTypeCode);
@@ -62,7 +63,9 @@ export default function PlanViewerScreen() {
   const { theme } = useTheme();
 
   const { planId, highlightMarkerId } = route.params;
+  const { activeProjectId } = useProject();
   const [plan, setPlan] = useState<PlanSheet | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
   const [markers, setMarkers] = useState<Marker[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | undefined>(highlightMarkerId);
@@ -84,6 +87,14 @@ export default function PlanViewerScreen() {
   const containerWidth = SCREEN_WIDTH;
   const containerHeight = containerWidth * PLAN_ASPECT_RATIO;
 
+  useLayoutEffect(() => {
+    if (plan && project) {
+      navigation.setOptions({
+        headerTitle: `${project.name} / ${plan.floorName}`,
+      });
+    }
+  }, [navigation, plan, project]);
+
   useEffect(() => {
     loadData();
   }, [planId]);
@@ -98,6 +109,11 @@ export default function PlanViewerScreen() {
       setPlan(planData);
       setMarkers(markersData);
       
+      if (activeProjectId) {
+        const projectData = await projectsService.getById(activeProjectId);
+        setProject(projectData);
+      }
+      
       if (highlightMarkerId) {
         const highlightedMarker = markersData.find((m) => m.id === highlightMarkerId);
         if (highlightedMarker) {
@@ -111,6 +127,16 @@ export default function PlanViewerScreen() {
       setLoading(false);
     }
   };
+  
+  const resetView = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    scale.value = withSpring(1);
+    translateX.value = withSpring(0);
+    translateY.value = withSpring(0);
+    savedScale.value = 1;
+    savedTranslateX.value = 0;
+    savedTranslateY.value = 0;
+  }, []);
 
   const handleMarkerPress = useCallback((marker: Marker) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -372,6 +398,17 @@ export default function PlanViewerScreen() {
 
         <View style={[styles.toolbar, { bottom: insets.bottom + Spacing.lg }]}>
           <View style={[styles.toolbarInner, { backgroundColor: theme.backgroundDefault }]}>
+            <Pressable
+              style={styles.toolbarButton}
+              onPress={resetView}
+            >
+              <Feather
+                name="maximize"
+                size={22}
+                color={theme.textSecondary}
+              />
+            </Pressable>
+            <View style={[styles.toolbarDivider, { backgroundColor: theme.border }]} />
             <Pressable
               style={[styles.toolbarButton, isEditMode && styles.toolbarButtonActive]}
               onPress={toggleEditMode}
