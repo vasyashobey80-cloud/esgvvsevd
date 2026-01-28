@@ -90,10 +90,19 @@ export default function PlanViewerScreen() {
   useLayoutEffect(() => {
     if (plan && project) {
       navigation.setOptions({
-        headerTitle: `${project.name} / ${plan.floorName}`,
+        headerTitle: () => (
+          <View style={{ alignItems: "center" }}>
+            <ThemedText style={{ fontSize: 12, color: theme.textTertiary }}>
+              {project.name}
+            </ThemedText>
+            <ThemedText style={{ fontSize: 16, fontWeight: "600", color: theme.text }}>
+              {plan.floorName} - Rev {plan.revision}
+            </ThemedText>
+          </View>
+        ),
       });
     }
-  }, [navigation, plan, project]);
+  }, [navigation, plan, project, theme]);
 
   useEffect(() => {
     loadData();
@@ -340,57 +349,58 @@ export default function PlanViewerScreen() {
 
   return (
     <GestureHandlerRootView style={styles.container}>
-      <ThemedView style={styles.container}>
-        <View style={[styles.planContainer, { height: containerHeight }]}>
+      <View style={styles.canvas}>
+        <View style={styles.canvasArea}>
           <GestureDetector gesture={composedGesture}>
-            <Animated.View style={[styles.planContent, animatedStyle]}>
-              <View
-                style={[
-                  styles.planBackground,
-                  {
-                    width: containerWidth,
-                    height: containerHeight,
-                    backgroundColor: theme.backgroundDefault,
-                  },
-                ]}
-              >
-                {plan.pdfUri && isFeatureEnabled("PDF_VIEWER_ENABLED") ? (
-                  <PdfViewer
-                    uri={plan.pdfUri}
-                    initialPage={currentPageIndex}
-                    onPageChange={(page) => setCurrentPageIndex(page)}
-                    onTap={(x, y) => handleEmptyPress(x, y)}
-                  />
-                ) : (
-                  <View style={styles.pdfPlaceholder}>
-                    <Feather name="file-text" size={64} color={theme.textTertiary} />
-                    <ThemedText style={[styles.pdfText, { color: theme.textSecondary }]}>
-                      {plan.name}
-                    </ThemedText>
-                    <ThemedText style={{ color: theme.textTertiary }}>
-                      {plan.floorName} - Rev {plan.revision}
-                    </ThemedText>
-                    <ThemedText style={{ color: theme.textTertiary, marginTop: 8 }}>
-                      {t("plan.tapToAddMarkers")}
-                    </ThemedText>
-                  </View>
-                )}
+            <Animated.View style={[styles.planWrapper, animatedStyle]}>
+              <View style={styles.planFrame}>
+                <View
+                  style={[
+                    styles.planBackground,
+                    {
+                      width: containerWidth - 32,
+                      height: (containerWidth - 32) * PLAN_ASPECT_RATIO,
+                    },
+                  ]}
+                >
+                  {plan.pdfUri && isFeatureEnabled("PDF_VIEWER_ENABLED") ? (
+                    <PdfViewer
+                      uri={plan.pdfUri}
+                      initialPage={currentPageIndex}
+                      onPageChange={(page) => setCurrentPageIndex(page)}
+                      onTap={(x, y) => handleEmptyPress(x, y)}
+                    />
+                  ) : (
+                    <View style={styles.pdfPlaceholder}>
+                      <Feather name="file-text" size={64} color="#999" />
+                      <ThemedText style={[styles.pdfText, { color: "#666" }]}>
+                        {plan.name}
+                      </ThemedText>
+                      <ThemedText style={{ color: "#888" }}>
+                        {plan.floorName} - Rev {plan.revision}
+                      </ThemedText>
+                      <ThemedText style={{ color: "#888", marginTop: 8 }}>
+                        {t("plan.tapToAddMarkers")}
+                      </ThemedText>
+                    </View>
+                  )}
 
-                <MarkerOverlay
-                  markers={displayMarkers}
-                  containerWidth={containerWidth}
-                  containerHeight={containerHeight}
-                  scale={scale.value}
-                  offsetX={translateX.value}
-                  offsetY={translateY.value}
-                  selectedMarkerId={selectedMarkerId}
-                  onMarkerPress={handleMarkerPress}
-                  onMarkerLongPress={handleMarkerLongPress}
-                  onMarkerMove={handleMarkerMove}
-                  onEmptyPress={handleEmptyPress}
-                  isEditMode={isEditMode && !showPlanned}
-                  showPlanned={showPlanned}
-                />
+                  <MarkerOverlay
+                    markers={displayMarkers}
+                    containerWidth={containerWidth - 32}
+                    containerHeight={(containerWidth - 32) * PLAN_ASPECT_RATIO}
+                    scale={scale.value}
+                    offsetX={translateX.value}
+                    offsetY={translateY.value}
+                    selectedMarkerId={selectedMarkerId}
+                    onMarkerPress={handleMarkerPress}
+                    onMarkerLongPress={handleMarkerLongPress}
+                    onMarkerMove={handleMarkerMove}
+                    onEmptyPress={handleEmptyPress}
+                    isEditMode={isEditMode && !showPlanned}
+                    showPlanned={showPlanned}
+                  />
+                </View>
               </View>
             </Animated.View>
           </GestureDetector>
@@ -463,7 +473,7 @@ export default function PlanViewerScreen() {
           onSelect={handleRadialMenuSelect}
           onClose={handleRadialMenuClose}
         />
-      </ThemedView>
+      </View>
     </GestureHandlerRootView>
   );
 }
@@ -476,15 +486,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  planContainer: {
+  canvas: {
     flex: 1,
+    backgroundColor: "#1a1a1e",
+  },
+  canvasArea: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
     overflow: "hidden",
   },
-  planContent: {
-    flex: 1,
+  planWrapper: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  planFrame: {
+    backgroundColor: "#fff",
+    borderRadius: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 24,
+    elevation: 16,
   },
   planBackground: {
     position: "relative",
+    backgroundColor: "#fff",
+    borderRadius: 4,
+    overflow: "hidden",
   },
   pdfPlaceholder: {
     flex: 1,
