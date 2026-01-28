@@ -30,6 +30,7 @@ import { ThemedView } from "@/components/ThemedView";
 import { MarkerOverlay } from "@/components/MarkerOverlay";
 import { RadialMenu } from "@/components/RadialMenu";
 import { OfflineBadge } from "@/components/OfflineBadge";
+import { FilterBar } from "@/components/FilterBar";
 import { useTheme } from "@/hooks/useTheme";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { t } from "@/lib/i18n";
@@ -79,6 +80,15 @@ export default function PlanViewerScreen() {
   const [radialMenuPosition, setRadialMenuPosition] = useState({ x: 0, y: 0 });
   const [pendingMarkerPosition, setPendingMarkerPosition] = useState({ x: 0, y: 0 });
   const [currentZoom, setCurrentZoom] = useState(1);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeSystems, setActiveSystems] = useState<SystemCode[]>([
+    "POWER", "LAN", "WIFI", "CCTV", "ALARM", "IPVD", "AV", "GEN"
+  ]);
+  const [activeStatuses, setActiveStatuses] = useState<string[]>([
+    "planned", "in_progress", "completed", "issue"
+  ]);
+  const [showDeviationsOnly, setShowDeviationsOnly] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -110,8 +120,15 @@ export default function PlanViewerScreen() {
         ),
         headerRight: () => (
           <View style={{ flexDirection: "row", gap: 16, marginRight: 8 }}>
-            <Pressable onPress={() => {}}>
-              <Feather name="search" size={22} color={theme.text} />
+            <Pressable onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowFilters((prev) => !prev);
+            }}>
+              <Feather 
+                name="filter" 
+                size={22} 
+                color={showFilters ? Colors.light.accent : theme.text} 
+              />
             </Pressable>
             <Pressable onPress={() => {}}>
               <Feather name="share" size={22} color={theme.text} />
@@ -123,7 +140,7 @@ export default function PlanViewerScreen() {
         ),
       });
     }
-  }, [navigation, plan, project, theme]);
+  }, [navigation, plan, project, theme, showFilters]);
 
   useEffect(() => {
     loadPlanData();
@@ -322,7 +339,43 @@ export default function PlanViewerScreen() {
     if (isEditMode) setIsEditMode(false);
   }, [isEditMode]);
 
-  const displayMarkers = markers.filter((m) => m.pageIndex === currentPageIndex);
+  const pageMarkers = markers.filter((m) => m.pageIndex === currentPageIndex);
+  
+  const displayMarkers = pageMarkers.filter((m) => {
+    const elementType = getElementType(m.elementTypeCode);
+    const system = elementType?.system || "GEN";
+    
+    if (!activeSystems.includes(system)) return false;
+    if (!activeStatuses.includes(m.statusCode)) return false;
+    if (showDeviationsOnly && !m.deviationFlag) return false;
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      const matchesCode = m.codeHuman.toLowerCase().includes(query);
+      const matchesNotes = m.notes?.toLowerCase().includes(query);
+      if (!matchesCode && !matchesNotes) return false;
+    }
+    return true;
+  });
+
+  const handleSystemToggle = useCallback((system: SystemCode) => {
+    setActiveSystems((prev) =>
+      prev.includes(system)
+        ? prev.filter((s) => s !== system)
+        : [...prev, system]
+    );
+  }, []);
+
+  const handleStatusToggle = useCallback((status: string) => {
+    setActiveStatuses((prev) =>
+      prev.includes(status)
+        ? prev.filter((s) => s !== status)
+        : [...prev, status]
+    );
+  }, []);
+
+  const handleDeviationToggle = useCallback(() => {
+    setShowDeviationsOnly((prev) => !prev);
+  }, []);
 
   const clampTranslation = (tx: number, ty: number, s: number) => {
     'worklet';
@@ -480,6 +533,21 @@ export default function PlanViewerScreen() {
     <GestureHandlerRootView style={styles.container}>
       <View style={[styles.canvas, { backgroundColor: theme.backgroundSecondary }]}>
         <OfflineBadge style={styles.offlineBadge} />
+        
+        {showFilters ? (
+          <FilterBar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            activeSystems={activeSystems}
+            onSystemToggle={handleSystemToggle}
+            activeStatuses={activeStatuses}
+            onStatusToggle={handleStatusToggle}
+            showDeviationsOnly={showDeviationsOnly}
+            onDeviationToggle={handleDeviationToggle}
+            markerCount={pageMarkers.length}
+            filteredCount={displayMarkers.length}
+          />
+        ) : null}
         
         <View style={styles.canvasArea}>
           <GestureDetector gesture={composedGesture}>
