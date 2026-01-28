@@ -76,6 +76,17 @@ function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
+function getParam(param: string | string[] | undefined): string {
+  if (Array.isArray(param)) return param[0] || "";
+  return param || "";
+}
+
+function getUserAgent(req: Request): string | undefined {
+  const ua = req.headers["user-agent"];
+  if (Array.isArray(ua)) return ua[0];
+  return ua;
+}
+
 // ============================================================================
 // ROUTES
 // ============================================================================

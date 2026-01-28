@@ -90,10 +90,78 @@ Preferred communication style: Simple, everyday language.
 - **Layer Toggles**: System visibility controls (show/hide POWER, LAN, WIFI, etc.) in toolbar
 - **Haptic Feedback**: Context-appropriate haptics throughout (light for taps, medium for actions, heavy for confirmations)
 
+## Backend API (Production-Ready)
+
+### Authentication Endpoints
+- `POST /api/auth/register` - Register new user (email, password, name)
+- `POST /api/auth/login` - Login and receive session token
+- `POST /api/auth/logout` - Logout and invalidate session
+- `GET /api/auth/me` - Get current user profile
+- `PATCH /api/auth/me` - Update user profile
+
+### Projects Endpoints
+- `GET /api/projects` - List all projects for current user
+- `POST /api/projects` - Create new project
+- `GET /api/projects/:projectId` - Get project details with stats
+- `PATCH /api/projects/:projectId` - Update project
+- `DELETE /api/projects/:projectId` - Delete project (owner only)
+
+### Team Endpoints
+- `GET /api/projects/:projectId/members` - List team members
+- `POST /api/projects/:projectId/invite` - Invite member by email
+- `POST /api/invitations/:token/accept` - Accept team invitation
+- `PATCH /api/projects/:projectId/members/:userId` - Update member role
+- `DELETE /api/projects/:projectId/members/:userId` - Remove member
+
+### Plan Sheets Endpoints
+- `GET /api/projects/:projectId/plans` - List plan sheets
+- `POST /api/projects/:projectId/plans` - Create plan sheet
+- `GET /api/plans/:planId` - Get plan details
+- `PATCH /api/plans/:planId` - Update plan
+- `DELETE /api/plans/:planId` - Delete plan
+
+### Markers Endpoints
+- `GET /api/plans/:planId/markers` - Get markers for plan
+- `GET /api/projects/:projectId/markers` - Get all markers for project
+- `GET /api/markers/:markerId` - Get marker with photos
+- `POST /api/plans/:planId/markers` - Create marker
+- `PATCH /api/markers/:markerId` - Update marker
+- `POST /api/markers/batch-update` - Batch update multiple markers
+- `DELETE /api/markers/:markerId` - Delete marker
+
+### Photos Endpoints
+- `GET /api/markers/:markerId/photos` - Get photos for marker
+- `POST /api/markers/:markerId/photos` - Upload photo
+- `DELETE /api/photos/:photoId` - Delete photo
+
+### Problems Endpoints
+- `GET /api/projects/:projectId/problems` - List problems
+- `POST /api/projects/:projectId/problems` - Create problem
+- `GET /api/problems/:problemId` - Get problem details
+- `PATCH /api/problems/:problemId` - Update/resolve problem
+
+### Sync Endpoints (Offline Support)
+- `GET /api/projects/:projectId/sync?since=` - Get sync events since timestamp
+- `POST /api/projects/:projectId/sync` - Push offline events
+
+### Audit & Stats Endpoints
+- `GET /api/projects/:projectId/audit` - Get audit logs (admin only)
+- `GET /api/projects/:projectId/stats` - Get project statistics
+- `GET /api/health` - API health check
+
+### Security Features
+- Session-based authentication with 30-day expiry
+- Role-based access control (OWNER_ADMIN, FOREMAN, WORKER, VIEWER)
+- Rate limiting (500 req/15min general, 20 req/15min for auth)
+- Helmet security headers
+- CORS with Replit domain whitelisting
+- Audit logging for all changes
+
 ## External Dependencies
 
 ### Database
 - PostgreSQL via Drizzle ORM (schema in `shared/schema.ts`)
+- Tables: users, sessions, projects, project_members, plan_sheets, markers, photos, problems, sync_events, audit_logs, invitations
 - Connection configured through `DATABASE_URL` environment variable
 
 ### Frontend Services
