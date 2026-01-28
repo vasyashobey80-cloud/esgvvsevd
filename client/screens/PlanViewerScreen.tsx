@@ -305,16 +305,45 @@ export default function PlanViewerScreen() {
 
   const displayMarkers = markers.filter((m) => m.pageIndex === currentPageIndex);
 
+  const clampTranslation = (tx: number, ty: number, s: number) => {
+    'worklet';
+    const maxTx = Math.max(0, (planWidth * s - SCREEN_WIDTH) / 2 + 50);
+    const maxTy = Math.max(0, (planHeight * s - SCREEN_HEIGHT) / 2 + 100);
+    return {
+      x: Math.max(-maxTx, Math.min(maxTx, tx)),
+      y: Math.max(-maxTy, Math.min(maxTy, ty)),
+    };
+  };
+
   const pinchGesture = Gesture.Pinch()
     .onUpdate((event) => {
-      scale.value = Math.max(0.5, Math.min(5, savedScale.value * event.scale));
+      const oldScale = savedScale.value;
+      const newScale = Math.max(0.5, Math.min(5, oldScale * event.scale));
+      const focalX = event.focalX;
+      const focalY = event.focalY;
+      
+      const newTx = focalX - (focalX - savedTranslateX.value) * (newScale / oldScale);
+      const newTy = focalY - (focalY - savedTranslateY.value) * (newScale / oldScale);
+      
+      scale.value = newScale;
+      translateX.value = newTx;
+      translateY.value = newTy;
     })
     .onEnd(() => {
       if (scale.value < 1) {
         scale.value = withSpring(1);
+        translateX.value = withSpring(0);
+        translateY.value = withSpring(0);
         savedScale.value = 1;
+        savedTranslateX.value = 0;
+        savedTranslateY.value = 0;
       } else {
         savedScale.value = scale.value;
+        const clamped = clampTranslation(translateX.value, translateY.value, scale.value);
+        translateX.value = withSpring(clamped.x);
+        translateY.value = withSpring(clamped.y);
+        savedTranslateX.value = clamped.x;
+        savedTranslateY.value = clamped.y;
       }
     });
 
@@ -326,14 +355,20 @@ export default function PlanViewerScreen() {
       translateY.value = savedTranslateY.value + event.translationY;
     })
     .onEnd(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
+      const clamped = clampTranslation(translateX.value, translateY.value, scale.value);
+      translateX.value = withSpring(clamped.x);
+      translateY.value = withSpring(clamped.y);
+      savedTranslateX.value = clamped.x;
+      savedTranslateY.value = clamped.y;
     });
 
   const doubleTapGesture = Gesture.Tap()
     .numberOfTaps(2)
     .onEnd((event) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const focalX = event.x;
+      const focalY = event.y;
+      
       if (scale.value > 1.5) {
         scale.value = withSpring(1);
         translateX.value = withSpring(0);
@@ -342,14 +377,18 @@ export default function PlanViewerScreen() {
         savedTranslateX.value = 0;
         savedTranslateY.value = 0;
       } else {
-        scale.value = withSpring(2.5);
-        savedScale.value = 2.5;
-        const offsetX = (SCREEN_WIDTH / 2 - event.x) * 1.5;
-        const offsetY = (SCREEN_HEIGHT / 2 - event.y) * 1.5;
-        translateX.value = withSpring(offsetX);
-        translateY.value = withSpring(offsetY);
-        savedTranslateX.value = offsetX;
-        savedTranslateY.value = offsetY;
+        const oldScale = scale.value;
+        const newScale = 2.5;
+        const newTx = focalX - (focalX - translateX.value) * (newScale / oldScale);
+        const newTy = focalY - (focalY - translateY.value) * (newScale / oldScale);
+        const clamped = clampTranslation(newTx, newTy, newScale);
+        
+        scale.value = withSpring(newScale);
+        translateX.value = withSpring(clamped.x);
+        translateY.value = withSpring(clamped.y);
+        savedScale.value = newScale;
+        savedTranslateX.value = clamped.x;
+        savedTranslateY.value = clamped.y;
       }
     });
 
